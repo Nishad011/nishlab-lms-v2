@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Verify a NISHLAB Certificate</title>
 <meta name="description" content="Check that a NISHLAB CREATIONS certificate is genuine by its certificate ID.">
-<meta name="theme-color" content="#0e1114">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=30">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=40">
 <style>
 .vwrap{max-width:640px;margin:0 auto;padding:40px 20px 60px}
 .vres{margin-top:22px}
@@ -45,7 +45,7 @@
       var c=/^[A-Z0-9-]{4,40}$/.test(id)?await DB.get("certificates/"+id):null;
       if(!c){$("res").innerHTML='<div class="card row" style="gap:16px;align-items:flex-start"><div class="seal bad">✕</div><div><h2>Not found</h2><p class="muted" style="margin-top:6px">No certificate with the ID <b>'+esc(id)+'</b> exists in our records. Check the ID, or WhatsApp +91 84240 99617 to confirm.</p></div></div>';return}
       var ok=c.status!=="revoked";
-      $("res").innerHTML='<div class="card '+(ok?"cert":"")+'"><div class="row" style="gap:16px;align-items:flex-start"><div class="seal '+(ok?"ok":"bad")+'">'+(ok?"✓":"✕")+'</div><div><p class="mono">'+(ok?"Verified · genuine certificate":"This certificate was revoked")+'</p><h2 style="margin-top:6px">'+esc(c.studentName)+'</h2><p class="muted" style="margin-top:4px">'+esc(c.courseTitle)+'</p></div></div>'+
+      $("res").innerHTML='<div class="card '+(ok?"cert":"")+'"><div class="row" style="gap:16px;align-items:flex-start"><div class="seal '+(ok?"ok":"bad")+'">'+(ok?"✓":"✕")+'</div><div><p class="mono">'+(ok?"Verified, genuine certificate":"This certificate was revoked")+'</p><h2 style="margin-top:6px">'+esc(c.studentName)+'</h2><p class="muted" style="margin-top:4px">'+esc(c.courseTitle)+'</p></div></div>'+
         '<div style="margin-top:16px">'+
         '<div class="kv"><span>Certificate ID</span><span style="font-family:var(--mono)">'+esc(c.certId||id)+'</span></div>'+
         (c.trainingFrom?'<div class="kv"><span>Training period</span><span>'+fd(c.trainingFrom)+' – '+fd(c.trainingTo)+'</span></div>':'')+
