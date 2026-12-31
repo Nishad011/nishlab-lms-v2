@@ -1,0 +1,15 @@
+html, body { margin: 0; overflow-x: clip; }
+.bar { height: 52px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; background: #fff; color: #15181d; border-bottom: 1px solid #c9cdd3; font: 600 15px/1.2 system-ui, sans-serif; }
+.bar nav { display: flex; gap: 2px; }
+.bar a { min-height: 44px; display: flex; align-items: center; padding: 0 10px; color: #15181d; text-decoration: none; border-radius: 6px; }
+.bar a[aria-current] { background: #15181d; color: #fff; }
+.bar a:focus-visible { outline: 3px solid #1d5fae; outline-offset: -3px; }
+#screen > div { min-height: calc(100dvh - 52px) !important; }
+.phone { background: #e4e6e9; }
+.phone #screen > div { width: 100% !important; max-width: 430px; height: calc(100dvh - 52px) !important; min-height: 0 !important; margin: 0 auto; }
+@media (max-width: 759px) {
+  .side { order: 2; }
+  .step { align-self: start; }
+  .step span:nth-child(2) { font-size: 14px !important; }
+  [data-detail] { scroll-margin-top: 8px; }
+}

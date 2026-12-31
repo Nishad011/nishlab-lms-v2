@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Raasta, admin demo | NISHLAB LMS</title>
+<link rel="icon" href="../../../favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1d5fae}a:hover{color:#123f78}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #1d5fae;outline-offset:3px}
+</style>
+<link rel="stylesheet" href="../../demo.css">
+<style>@media (max-width: 389px) { .path { zoom: .9; } }</style>
+</head>
+<body>
+<header class="bar"><a href="../../">Designs</a><nav aria-label="Role"><a href="../student/">Student</a><a href="../trainer/">Trainer</a><a href="../admin/" aria-current=page>Admin</a></nav></header>
+<main id="screen"></main>
+<template id="view">
+<div style="min-height: 750px; box-sizing: border-box; background: #f9f5e6; color: #12161c; font-family: Nunito, sans-serif; font-weight: 500; font-size: 16px; line-height: 1.45">
+  <div style="background: #f7cf1b; padding: 24px clamp(18px, 4vw, 48px) 26px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+    <div><span>Admin view, sample data</span><h1 style="margin: 4px 0 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 38px; line-height: 1.05">Which batch needs you?</h1></div>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px"><sc-for list="{{ batches }}" as="b" hint-placeholder-count="2"><button type="button" onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="min-height: 48px; border: 0; border-radius: 24px; padding: 0 20px; background: {{ b.bg }}; color: {{ b.fg }}; font-weight: 700">{{ b.name }}</button></sc-for></div>
+  </div>
+  <div style="padding: 28px clamp(18px, 4vw, 48px); display: flex; flex-wrap: wrap; gap: 32px">
+    <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+        <button type="button" data-opens onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="border: 2px solid {{ r.line }}; border-radius: 22px; background: #fefcf5; padding: 16px 20px; text-align: left; display: flex; flex-direction: column; gap: 10px"><span style="display: flex; justify-content: space-between; gap: 12px"><strong style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 21px">{{ r.name }}</strong><span style="font-weight: 700; color: {{ r.tc }}">{{ r.tag }}</span></span><span style="display: block; height: 18px; border-radius: 9px; background: #dccfaf; overflow: hidden"><span style="display: block; height: 100%; width: {{ r.w }}; background: #3fae68; border-radius: 9px"></span></span><span style="color: #474c54">{{ r.info }}</span></button>
+      </sc-for>
+    </div>
+    <div data-detail style="flex: 1 1 340px; min-width: 0; box-sizing: border-box; background: #12161c; color: #f9f5e6; border-radius: 28px; padding: 26px; display: flex; flex-direction: column; gap: 14px; align-self: flex-start">
+      <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 28px; line-height: 1.1">{{ who }}</h2>
+      <p style="margin: 0">{{ need }}</p>
+      <sc-for list="{{ opts }}" as="o" hint-placeholder-count="2"><button type="button" onClick="{{ o.pick }}" style="min-height: 54px; border: 0; border-radius: 16px; background: #f7cf1b; color: #12161c; box-shadow: 0 5px 0 #c79f00; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 18px; margin-bottom: 4px">{{ o.t }}</button></sc-for>
+      <sc-if value="{{ ok }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; background: #dff5e4; color: #12161c; border-radius: 16px; padding: 14px 16px">{{ okText }}</p></sc-if>
+    </div>
+  </div>
+</div>
+</template>
+<script src="../../run.js"></script>
+<script>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { f: 0, sel: 2, done: {} }; }
+  renderVals() {
+    const s = this.state;
+    const L = [{ n: 'ANSYS batch', d: 7, t: 18, i: '6 students, trainer Farida', q: 'Everything is on time. Nothing for you to do.', a: [], k: '' }, { n: 'SolidWorks batch', d: 24, t: 24, i: '4 students, trainer Vikram', q: 'Last day is over and the capstones are reviewed.', a: ['Issue 4 certificates'], k: '4 certificates issued. Students can see them now.' }, { n: 'SPM Design batch', d: 0, t: 20, i: '5 students, no trainer yet', q: 'This batch cannot start without a trainer.', a: ['Assign Farida', 'Assign Vikram'], k: 'Trainer assigned. They can see the batch now.' }, { n: 'New sign-ups', d: 0, t: 1, i: '3 students waiting', q: 'These students have paid and are not in a batch.', a: ['Add to ANSYS batch', 'Make a new batch'], k: 'Done. The students get an email.' }];
+    const needs = (i) => L[i].a.length && !s.done[i], c = L[s.sel];
+    return {
+      batches: ['All', 'Needs me'].map((name, i) => ({ name, on: i === s.f, bg: i === s.f ? '#12161c' : '#fefcf5', fg: i === s.f ? '#f9f5e6' : '#12161c', pick: () => this.setState({ f: i }) })),
+      rows: L.map((x, i) => ({ i, name: x.n, info: s.done[i] ? x.k : x.i, on: i === s.sel, line: i === s.sel ? '#12161c' : '#ddd3bb', w: Math.round(x.d / x.t * 100) + '%', tag: needs(i) ? 'Needs you' : s.done[i] ? 'Done' : 'Day ' + x.d + ' of ' + x.t, tc: needs(i) ? '#a83029' : '#17653a', pick: () => this.setState({ sel: i }) })).filter((x) => s.f === 0 || needs(x.i)),
+      who: c.n, need: c.q, opts: needs(s.sel) ? c.a.map((t) => ({ t, pick: () => this.setState({ done: { ...s.done, [s.sel]: true } }) })) : [], ok: !!s.done[s.sel], okText: c.k
+    };
+  }
+}
+start(Component);
+</script>
+</body>
+</html>

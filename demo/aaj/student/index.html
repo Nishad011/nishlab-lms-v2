@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aaj, student demo | NISHLAB LMS</title>
+<link rel="icon" href="../../../favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f0f6fb}a:hover{color:#ffffff}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #ffffff;outline-offset:3px}
+</style>
+<link rel="stylesheet" href="../../demo.css">
+<style>@media (max-width: 389px) { .path { zoom: .9; } }</style>
+</head>
+<body class="phone">
+<header class="bar"><a href="../../">Designs</a><nav aria-label="Role"><a href="../student/" aria-current=page>Student</a><a href="../trainer/">Trainer</a><a href="../admin/">Admin</a></nav></header>
+<main id="screen"></main>
+<template id="view">
+<div style="width: 390px; height: 844px; position: relative; box-sizing: border-box; background: #0f3a6e; color: #f0f6fb; font-family: 'IBM Plex Sans', sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 14px; border-bottom: 1px solid #d5e2ee">
+    <span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 18px">NISHLAB LMS</span>
+    <span style="font-size: 14px; color: #b9cbde">Sample data</span>
+  </div>
+
+  <div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 22px 20px 20px; display: flex; flex-direction: column">
+    <sc-if value="{{ isToday }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; flex: 1; gap: 20px">
+        <div>
+          <p style="margin: 0; color: #b9cbde">ANSYS Workbench, day 7 of 18</p>
+          <h1 style="margin: 6px 0 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 38px; line-height: 1.02; letter-spacing: -0.012em; text-transform: uppercase">Modal analysis</h1>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #f0f6fb">
+          <sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+            <button type="button" onClick="{{ s.pick }}" style="background: none; border: 0; padding: 0 0 6px; min-height: 62px; text-align: left; display: flex; flex-direction: column; gap: 5px">
+              <span aria-hidden="true" style="display: block; height: 14px; width: 2px; margin-top: -7px; background: #f0f6fb; transform: rotate(45deg)"></span>
+              <span style="font-weight: {{ s.weight }}; font-size: 15px">{{ s.name }}</span>
+              <span style="font-size: 13px; color: #b9cbde">{{ s.status }}</span>
+            </button>
+          </sc-for>
+        </div>
+
+        <sc-if value="{{ s0 }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; flex: 1; gap: 14px">
+            <h2 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25">Your class is today</h2>
+            <p style="margin: 0; color: #dce7f1">Natural frequency, mode shapes and how to read them. Keep ANSYS open while you join.</p>
+            <svg viewBox="0 0 350 210" role="img" aria-label="Cantilever beam with its first mode shape" style="width: 100%; border: 1px solid #d5e2ee; background: #0b3061">
+              <g fill="none" stroke="#f0f6fb" stroke-width="2"><path d="M44 50V160M44 60l-14 12M44 80l-14 12M44 100l-14 12M44 120l-14 12M44 140l-14 12"></path><path d="M44 96H300V114H44" stroke-width="1" stroke-dasharray="5 5"></path><path d="M44 96C140 94 220 76 300 40L304 58C222 94 142 112 44 114Z"></path></g>
+              <g fill="#f0f6fb" font-family="IBM Plex Sans, sans-serif" font-size="13"><text x="196" y="138">Beam at rest</text><text x="176" y="34">First mode shape</text><text x="60" y="184">Fixed support</text></g>
+            </svg>
+            <button type="button" onClick="{{ next }}" style="margin-top: auto; min-height: 56px; border: 0; background: #f0f6fb; color: #0f3a6e; font-weight: 600; font-size: 17px">Join live class</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ s1 }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; flex: 1; gap: 14px">
+            <h2 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25">Watch the lesson once</h2>
+            <button type="button" onClick="{{ play }}" style="border: 1px solid #d5e2ee; background: #082550; aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0">
+              <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="none" stroke="#f0f6fb" stroke-width="2"></circle><path d="{{ playIcon }}" fill="#f0f6fb"></path></svg>
+              <span>{{ playText }}</span>
+            </button>
+            <p style="margin: 0; color: #dce7f1">Missed the class? The recording comes here too.</p>
+            <div style="display: flex; justify-content: space-between; border-top: 1px solid #6f8db0; border-bottom: 1px solid #6f8db0; padding: 12px 0"><span>Practice files</span><a href="#top">Open folder</a></div>
+            <button type="button" onClick="{{ next }}" style="margin-top: auto; min-height: 56px; border: 0; background: #f0f6fb; color: #0f3a6e; font-weight: 600; font-size: 17px">I have watched it</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ s2 }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; flex: 1; gap: 14px">
+            <h2 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25">Now do it yourself</h2>
+            <p style="margin: 0; color: #dce7f1">Tick each part as you finish.</p>
+            <div style="border-top: 1px solid #d5e2ee">
+              <sc-for list="{{ checks }}" as="c" hint-placeholder-count="4">
+                <button type="button" onClick="{{ c.toggle }}" aria-pressed="{{ c.on }}" style="width: 100%; background: none; border: 0; border-bottom: 1px solid #6f8db0; min-height: 58px; padding: 8px 0; display: flex; gap: 14px; align-items: center; text-align: left">
+                  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><rect x="1" y="1" width="22" height="22" fill="none" stroke="#f0f6fb" stroke-width="2"></rect><path d="M5 12l5 5 9-10" fill="none" stroke="#f0f6fb" stroke-width="3" opacity="{{ c.mark }}"></path></svg>
+                  <span>{{ c.text }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <button type="button" onClick="{{ next }}" style="margin-top: auto; min-height: 56px; border: 0; background: #f0f6fb; color: #0f3a6e; font-weight: 600; font-size: 17px">Practice is done</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ s3 }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; flex: 1; gap: 14px">
+            <h2 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25">Send it to your trainer</h2>
+            <button type="button" onClick="{{ attach }}" style="min-height: 150px; border: 1px solid #d5e2ee; background: #0b3061; padding: 16px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px">
+              <span style="font-weight: 600; font-size: 17px">{{ fileTitle }}</span>
+              <span style="font-size: 14px; color: #b9cbde">{{ fileNote }}</span>
+            </button>
+            <p style="margin: 0; color: #dce7f1">You can also paste a Google Drive link.</p>
+            <button type="button" onClick="{{ send }}" style="margin-top: auto; min-height: 56px; border: 0; background: #f0f6fb; color: #0f3a6e; font-weight: 600; font-size: 17px">{{ sendText }}</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ s4 }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; flex: 1; gap: 14px">
+            <h2 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25">Day 7 is complete</h2>
+            <p style="margin: 0; color: #dce7f1">Your trainer will check your file. Their reply opens here.</p>
+            <div style="border: 1px solid #d5e2ee; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #d5e2ee">
+              <div style="background: #0f3a6e; padding: 14px"><span style="font-size: 14px; color: #b9cbde">Your file</span><br><strong style="font-weight: 600">Waiting for review</strong></div>
+              <div style="background: #0f3a6e; padding: 14px"><span style="font-size: 14px; color: #b9cbde">Days finished</span><br><strong style="font-weight: 600">7 of 18</strong></div>
+              <div style="background: #0f3a6e; padding: 14px; grid-column: 1 / 3"><span style="font-size: 14px; color: #b9cbde">Next</span><br><strong style="font-weight: 600">Day 8, Harmonic response</strong></div>
+            </div>
+            <button type="button" onClick="{{ restart }}" style="margin-top: auto; min-height: 52px; border: 1px solid #f0f6fb; background: none; font-weight: 600">Play the demo again</button>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isDays }}" hint-placeholder-val="{{ false }}">
+      <div>
+        <h1 style="margin: 0 0 14px; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.02; text-transform: uppercase">All days</h1>
+        <div style="border-top: 2px solid #f0f6fb">
+          <sc-for list="{{ days }}" as="d" hint-placeholder-count="8">
+            <div style="display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 50px; border-bottom: 1px solid #6f8db0"><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 500">{{ d.n }}</span><span style="font-weight: {{ d.weight }}">{{ d.t }}</span><span style="font-size: 14px; color: #b9cbde">{{ d.s }}</span></div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isRecord }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 20px">
+        <h1 style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.02; text-transform: uppercase">My record</h1>
+        <div><div style="display: flex; justify-content: space-between"><span>Attendance</span><strong style="font-weight: 600">86%</strong></div><div style="height: 12px; border: 1px solid #f0f6fb; margin-top: 8px"><div style="width: 86%; height: 100%; background: #f0f6fb"></div></div><p style="margin: 6px 0 0; font-size: 14px; color: #b9cbde">You need 75% for the certificate.</p></div>
+        <div><div style="display: flex; justify-content: space-between"><span>Assignments sent</span><strong style="font-weight: 600">5 of 18</strong></div><div style="height: 12px; border: 1px solid #f0f6fb; margin-top: 8px"><div style="width: 28%; height: 100%; background: #f0f6fb"></div></div></div>
+        <div style="border: 1px solid #d5e2ee; padding: 16px"><strong style="font-weight: 600; font-size: 18px">Certificate</strong><p style="margin: 6px 0 0; color: #dce7f1">Opens after day 18, when your capstone is reviewed.</p><button type="button" onClick="{{ openCert }}" style="margin-top: 14px; width: 100%; min-height: 50px; border: 1px solid #f0f6fb; background: none; font-weight: 600">See how it will look</button></div>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #d5e2ee; background: #0b3061">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+      <button type="button" onClick="{{ t.pick }}" style="min-height: 62px; border: 0; border-top: 4px solid {{ t.line }}; background: none; font-weight: {{ t.weight }}">{{ t.name }}</button>
+    </sc-for>
+  </div>
+  <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; inset: 0; background: #0f3a6e; color: #f0f6fb; display: flex; flex-direction: column">
+      <div style="padding: 26px 22px; background: #0b3061; border-bottom: 1px solid #d5e2ee"><span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 24px">NISHLAB LMS</span><p style="margin: 6px 0 0; color: #dce7f1">Your classes, lessons and projects in one place.</p></div>
+      <div style="flex: 1; padding: 28px 22px 26px; display: flex; flex-direction: column; gap: 16px">
+        <div><h1 style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 38px; line-height: 1.02; text-transform: uppercase">Sign in</h1><p style="margin: 8px 0 0; color: #dce7f1">Use the email you gave at enrolment.</p></div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Email<input type="email" style="min-height: 54px; box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; border-radius: 0; padding: 0 14px; border: 1px solid #d5e2ee; background: #0b3061; color: #f0f6fb"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Password<input type="password" style="min-height: 54px; box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; border-radius: 0; padding: 0 14px; border: 1px solid #d5e2ee; background: #0b3061; color: #f0f6fb"></label>
+        <button type="button" onClick="{{ signIn }}" style="margin-top: 8px; min-height: 56px; border-radius: 0; font-size: 17px; border: 0; background: #f0f6fb; color: #0f3a6e; font-weight: 600">Sign in</button>
+        <p style="margin: 0; color: #dce7f1">New student? Create an account, then the admin adds you to your batch.</p>
+        <p style="margin: auto 0 0; font-size: 14px; color: #dce7f1">Demo: leave both boxes empty and tap Sign in.</p>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isCert }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: #0f3a6e; color: #f0f6fb; display: flex; flex-direction: column; gap: 18px; padding: 30px 22px 26px; box-sizing: border-box">
+      <div><h1 style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 38px; line-height: 1.02; text-transform: uppercase">Course complete</h1><p style="margin: 8px 0 0; color: #dce7f1">18 days done, 86% attendance, capstone reviewed.</p></div>
+      <div style="background: #f0f6fb; color: #0f3a6e; border-radius: 0; padding: 22px 20px; display: flex; flex-direction: column">
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><g fill="none" stroke="#0f3a6e" stroke-width="2.5" stroke-linejoin="round"><circle cx="28" cy="12" r="5"></circle><path d="M25 16L12 48M31 16L44 48M17 36C24 41 32 41 39 36M28 7V2"></path></g></svg>
+        <strong style="font-weight: 600; font-size: 22px; line-height: 1.2; margin: 12px 0 2px">Certificate of completion</strong><span style="margin-bottom: 14px">NISHLAB CREATIONS</span>
+        <div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #9db3cb; padding: 10px 0"><span>Student</span><strong style="font-weight: 600; text-align: right">Sample student</strong></div><div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #9db3cb; padding: 10px 0"><span>Course</span><strong style="font-weight: 600; text-align: right">ANSYS Workbench</strong></div><div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #9db3cb; padding: 10px 0"><span>Certificate ID</span><strong style="font-weight: 600; text-align: right">NLC-2026-XXXX</strong></div>
+      </div>
+      <a href="../../../verify" style="min-height: 54px; border-radius: 0; font-size: 17px; border: 0; background: #f0f6fb; color: #0f3a6e; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Open verification page</a>
+      <button type="button" onClick="{{ restartAll }}" style="min-height: 50px; border-radius: 0; border: 1px solid #f0f6fb; background: none; font-weight: 600">Start the demo again</button>
+    </div>
+  </sc-if>
+</div>
+</template>
+<script src="../../run.js"></script>
+<script>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = this.start(); }
+  start() { return { tab: 'today', step: 0, max: 0, file: false, playing: false, ticks: {}, scr: 'login' }; }
+  renderVals() {
+    const s = this.state, go = (n) => this.setState({ step: n, max: Math.max(s.max, n) });
+    const names = ['Class', 'Lesson', 'Practice', 'Send'];
+    const titles = ['Introduction to FEA', 'Geometry preparation', 'Meshing fundamentals', 'Static structural', 'Stress and deformation', 'Contact analysis', 'Modal analysis', 'Harmonic response', 'Thermal analysis', 'Thermal-structural', 'Fatigue analysis', 'Design validation', 'Introduction to CFD', 'CFD meshing', 'Fluent solver', 'CFD post processing', 'Report generation', 'Capstone and assessment'];
+    const parts = ['Import the part from day 6', 'Set material and fixed support', 'Solve the first 6 modes', 'Save the mode shape picture'];
+    return {
+      isLogin: s.scr === 'login', isCert: s.scr === 'cert', signIn: () => this.setState({ scr: 'app' }), openCert: () => this.setState({ scr: 'cert' }), restartAll: () => this.setState({ ...this.start() }),
+      isToday: s.tab === 'today', isDays: s.tab === 'days', isRecord: s.tab === 'record',
+      s0: s.step === 0, s1: s.step === 1, s2: s.step === 2, s3: s.step === 3, s4: s.step === 4,
+      steps: names.map((name, i) => ({ name, weight: i === s.step ? 600 : 400, status: i < s.max ? 'Done' : i === s.max ? 'Now' : 'Later', pick: () => { if (i <= s.max) this.setState({ step: i }); } })),
+      next: () => go(s.step + 1),
+      play: () => this.setState({ playing: !s.playing }), playText: s.playing ? 'Playing, tap to pause' : 'Play lesson video',
+      playIcon: s.playing ? 'M18 16h6v20h-6zM29 16h6v20h-6z' : 'M20 15l18 11-18 11z',
+      checks: parts.map((text, i) => ({ text, on: !!s.ticks[i], mark: s.ticks[i] ? 1 : 0, toggle: () => this.setState({ ticks: { ...s.ticks, [i]: !s.ticks[i] } }) })),
+      attach: () => this.setState({ file: !s.file }), fileTitle: s.file ? 'modal_day7.wbpz' : 'Choose your file', fileNote: s.file ? 'Tap to remove it' : 'STEP, PDF, image or ZIP, up to 20 MB',
+      sendText: s.file ? 'Send to trainer' : 'Add your file first', send: () => { if (s.file) go(4); },
+      restart: () => this.setState({ step: 0, max: 0, file: false, playing: false, ticks: {} }),
+      days: titles.map((t, i) => ({ n: String(i + 1), t, weight: i === 6 ? 600 : 400, s: i < 6 ? 'Done' : i === 6 ? 'Today' : '' })),
+      tabs: [['today', 'Today'], ['days', 'All days'], ['record', 'My record']].map(([id, name]) => ({ name, line: s.tab === id ? '#f0f6fb' : 'transparent', weight: s.tab === id ? 600 : 400, pick: () => this.setState({ tab: id }) }))
+    };
+  }
+}
+start(Component);
+</script>
+</body>
+</html>

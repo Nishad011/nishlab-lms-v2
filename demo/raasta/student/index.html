@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Raasta, student demo | NISHLAB LMS</title>
+<link rel="icon" href="../../../favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1d5fae}a:hover{color:#123f78}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #1d5fae;outline-offset:3px}
+</style>
+<link rel="stylesheet" href="../../demo.css">
+<style>@media (max-width: 389px) { .path { zoom: .9; } }</style>
+</head>
+<body class="phone">
+<header class="bar"><a href="../../">Designs</a><nav aria-label="Role"><a href="../student/" aria-current=page>Student</a><a href="../trainer/">Trainer</a><a href="../admin/">Admin</a></nav></header>
+<main id="screen"></main>
+<template id="view">
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #f9f5e6; color: #12161c; font-family: Nunito, sans-serif; font-weight: 500; font-size: 16px; line-height: 1.45; display: flex; flex-direction: column">
+  <div style="background: #f7cf1b; padding: 18px 20px 20px; border-radius: 0 0 28px 28px">
+    <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 700">ANSYS Workbench</span><span style="font-size: 14px">Sample data</span></div>
+    <h1 style="margin: 10px 0 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 32px; line-height: 1.05">{{ headline }}</h1>
+    <div style="display: flex; align-items: center; gap: 12px; margin-top: 14px"><div style="flex: 1; height: 14px; border-radius: 7px; background: #c79f00; overflow: hidden"><div style="height: 100%; width: {{ barWidth }}; background: #12161c; border-radius: 7px"></div></div><span style="font-weight: 700">{{ doneText }}</span></div>
+  </div>
+
+  <div style="flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: 16px 20px 24px">
+    <button type="button" onClick="{{ toggleOld }}" style="width: 100%; min-height: 48px; border: 2px solid #1e7a43; border-radius: 16px; background: #dff5e4; font-weight: 700; padding: 0 16px; display: flex; justify-content: space-between; align-items: center"><span>Days 1 to 6 are done</span><span style="color: #17653a">{{ oldText }}</span></button>
+    <sc-if value="{{ showOld }}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 8px 4px 0">
+        <sc-for list="{{ old }}" as="o" hint-placeholder-count="6"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ddd3bb"><span>{{ o.n }}. {{ o.t }}</span><span style="color: #17653a; font-weight: 700">{{ o.g }}</span></div></sc-for>
+      </div>
+    </sc-if>
+
+    <div class="path" style="position: relative; height: 1290px; width: 350px; margin: 16px auto 0">
+      <svg width="350" height="1290" viewBox="0 0 350 1290" aria-hidden="true" style="position: absolute; left: 0; top: 0"><path d="{{ road }}" fill="none" stroke="#dccfaf" stroke-width="22" stroke-linecap="round"></path><path d="{{ road }}" fill="none" stroke="#fefcf5" stroke-width="3" stroke-dasharray="10 12" stroke-linecap="round"></path></svg>
+      <sc-for list="{{ nodes }}" as="n" hint-placeholder-count="12">
+        <button type="button" onClick="{{ n.open }}" aria-label="{{ n.label }}" style="position: absolute; left: {{ n.x }}; top: {{ n.y }}; width: 68px; height: 68px; border-radius: 34px; border: 0; background: {{ n.bg }}; color: {{ n.fg }}; box-shadow: 0 6px 0 {{ n.edge }}; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 24px; padding: 0">{{ n.mark }}</button>
+        <div style="position: absolute; left: {{ n.tx }}; top: {{ n.ty }}; width: 142px; font-weight: 700; line-height: 1.25; text-align: {{ n.align }}">{{ n.t }}<br><span style="font-weight: 500; font-size: 14px; color: #575c64">{{ n.s }}</span></div>
+      </sc-for>
+      <button type="button" onClick="{{ openCert }}" style="position: absolute; left: 0; right: 0; bottom: 0; border: 0; background: #12161c; color: #f9f5e6; border-radius: 24px; padding: 20px; text-align: center"><strong style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Your certificate is here</strong><br><span>75% attendance and a reviewed capstone</span></button>
+    </div>
+  </div>
+
+  <sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(18,22,28,.55)">
+      <button type="button" onClick="{{ close }}" aria-label="Close" style="flex: 1; border: 0; background: none"></button>
+      <div style="background: #fefcf5; border-radius: 28px 28px 0 0; padding: 22px 20px 24px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px"><div><span style="color: #575c64">{{ dayLine }}</span><h2 style="margin: 2px 0 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 26px; line-height: 1.1">{{ dayTitle }}</h2></div><button type="button" onClick="{{ close }}" style="min-width: 64px; min-height: 44px; border: 0; background: #efe8d4; border-radius: 14px; font-weight: 700">Close</button></div>
+        <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0">This day opens after you finish the one before it. You can still read what is coming.</p>
+          <button type="button" onClick="{{ goNow }}" style="min-height: 54px; border: 0; border-radius: 16px; background: #f7cf1b; box-shadow: 0 5px 0 #c79f00; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 18px">Go to my day</button>
+        </sc-if>
+        <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
+          <sc-for list="{{ stops }}" as="p" hint-placeholder-count="4">
+            <button type="button" onClick="{{ p.tap }}" aria-pressed="{{ p.on }}" style="min-height: 60px; border: 2px solid {{ p.line }}; border-radius: 16px; background: {{ p.bg }}; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left"><span><strong style="font-weight: 700">{{ p.t }}</strong><br><span style="font-size: 14px; color: #474c54">{{ p.d }}</span></span><span style="font-weight: 700; color: {{ p.col }}; white-space: nowrap">{{ p.a }}</span></button>
+          </sc-for>
+          <button type="button" onClick="{{ finish }}" style="min-height: 54px; border: 0; border-radius: 16px; background: {{ finBg }}; box-shadow: 0 5px 0 {{ finEdge }}; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 18px; margin-top: 4px">{{ finText }}</button>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; inset: 0; background: #f9f5e6; color: #12161c; display: flex; flex-direction: column">
+      <div style="padding: 26px 22px 30px; background: #f7cf1b; border-radius: 0 0 28px 28px"><span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 24px">NISHLAB LMS</span><p style="margin: 6px 0 0">Your classes, lessons and projects in one place.</p></div>
+      <div style="flex: 1; padding: 28px 22px 26px; display: flex; flex-direction: column; gap: 16px">
+        <div><h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 38px; line-height: 1.05">Sign in</h1><p style="margin: 8px 0 0; color: #474c54">Use the email you gave at enrolment.</p></div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Email<input type="email" style="min-height: 54px; box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; border-radius: 16px; padding: 0 14px; border: 2px solid #575c64; background: #fefcf5; color: #12161c"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Password<input type="password" style="min-height: 54px; box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; border-radius: 16px; padding: 0 14px; border: 2px solid #575c64; background: #fefcf5; color: #12161c"></label>
+        <button type="button" onClick="{{ signIn }}" style="margin-top: 8px; min-height: 56px; border-radius: 16px; font-size: 17px; border: 0; background: #f7cf1b; box-shadow: 0 5px 0 #c79f00; color: #12161c; font-family: Fredoka, sans-serif; font-weight: 600">Sign in</button>
+        <p style="margin: 0; color: #474c54">New student? Create an account, then the admin adds you to your batch.</p>
+        <p style="margin: auto 0 0; font-size: 14px; color: #474c54">Demo: leave both boxes empty and tap Sign in.</p>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isCert }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: #f7cf1b; color: #12161c; display: flex; flex-direction: column; gap: 18px; padding: 30px 22px 26px; box-sizing: border-box">
+      <div><h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 38px; line-height: 1.05">Course complete</h1><p style="margin: 8px 0 0; color: #2b2a1c">18 days done, 86% attendance, capstone reviewed.</p></div>
+      <div style="background: #fefcf5; color: #12161c; border-radius: 16px; padding: 22px 20px; display: flex; flex-direction: column">
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><g fill="none" stroke="#12161c" stroke-width="2.5" stroke-linejoin="round"><circle cx="28" cy="12" r="5"></circle><path d="M25 16L12 48M31 16L44 48M17 36C24 41 32 41 39 36M28 7V2"></path></g></svg>
+        <strong style="font-weight: 600; font-size: 22px; line-height: 1.2; margin: 12px 0 2px">Certificate of completion</strong><span style="margin-bottom: 14px">NISHLAB CREATIONS</span>
+        <div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #cbbd9b; padding: 10px 0"><span>Student</span><strong style="font-weight: 600; text-align: right">Sample student</strong></div><div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #cbbd9b; padding: 10px 0"><span>Course</span><strong style="font-weight: 600; text-align: right">ANSYS Workbench</strong></div><div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #cbbd9b; padding: 10px 0"><span>Certificate ID</span><strong style="font-weight: 600; text-align: right">NLC-2026-XXXX</strong></div>
+      </div>
+      <a href="../../../verify" style="min-height: 54px; border-radius: 16px; font-size: 17px; border: 0; background: #12161c; color: #f9f5e6; font-family: Fredoka, sans-serif; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Open verification page</a>
+      <button type="button" onClick="{{ restartAll }}" style="min-height: 50px; border-radius: 16px; border: 2px solid #12161c; background: none; font-weight: 700">Start the demo again</button>
+    </div>
+  </sc-if>
+</div>
+</template>
+<script src="../../run.js"></script>
+<script>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = this.start(); }
+  start() { return { now: 7, open: 0, old: false, did: {}, scr: 'login' }; }
+  renderVals() {
+    const s = this.state;
+    const T = ['Introduction to FEA', 'Geometry preparation', 'Meshing fundamentals', 'Static structural analysis', 'Stress and deformation', 'Contact analysis', 'Modal analysis', 'Harmonic response', 'Thermal analysis', 'Thermal-structural coupling', 'Fatigue analysis', 'Design validation', 'Introduction to CFD', 'CFD meshing', 'Fluent solver', 'CFD post processing', 'Report generation', 'Capstone and assessment'];
+    const xs = [6, 100, 252, 100], row = 96;
+    const nodes = [], pts = [];
+    for (let d = 7; d <= 18; d++) {
+      const i = d - 7, x = xs[i % 4], y = 6 + i * row, done = d < s.now, cur = d === s.now, right = x < 200;
+      pts.push([x + 34, y + 34]);
+      nodes.push({ x: x + 'px', y: y + 'px', tx: (right ? x + 82 : x - 154) + 'px', ty: (y + 12) + 'px', align: right ? 'left' : 'right', t: T[d - 1], s: done ? 'Done' : cur ? 'You are here' : d === 18 ? 'Final project' : '', mark: done ? '✓' : String(d), label: 'Day ' + d + ', ' + T[d - 1],
+        bg: done ? '#6fdc93' : cur ? '#ff7a70' : '#fefcf5', fg: '#12161c', edge: done ? '#1e7a43' : cur ? '#b83a34' : '#cbbd9b', open: () => this.setState({ open: d }) });
+    }
+    let road = 'M' + pts[0].join(' ');
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], m = (a[1] + b[1]) / 2; road += ' C' + a[0] + ' ' + m + ' ' + b[0] + ' ' + m + ' ' + b[0] + ' ' + b[1]; }
+    const defs = [['Live class', 'Join on Google Meet', 'Join', 'Attended'], ['Lesson video', 'Watch again any time', 'Watch', 'Watched'], ['Practice', 'Solve it on your own', 'Start', 'Done'], ['Send your file', 'STEP, PDF, image or ZIP', 'Add file', 'Sent']];
+    const past = s.open < s.now, stops = defs.map((x, i) => { const on = past || !!s.did[i]; return { t: x[0], d: x[1], a: on ? x[3] : x[2], on, line: on ? '#1e7a43' : '#cbbd9b', bg: on ? '#dff5e4' : '#fefcf5', col: on ? '#17653a' : '#1d5fae', tap: () => { if (!past) this.setState({ did: { ...s.did, [i]: !s.did[i] } }); } }; });
+    const left = stops.filter((x) => !x.on).length;
+    return {
+      isLogin: s.scr === 'login', isCert: s.scr === 'cert', signIn: () => this.setState({ scr: 'app' }), openCert: () => this.setState({ scr: 'cert' }), restartAll: () => this.setState({ ...this.start() }),
+      headline: s.now === 18 ? 'Last stop: your capstone' : 'Day ' + s.now + ' is your next stop', barWidth: Math.round((s.now - 1) / 18 * 100) + '%', doneText: (s.now - 1) + ' of 18',
+      showOld: s.old, oldText: s.old ? 'Hide' : 'Show', toggleOld: () => this.setState({ old: !s.old }), old: T.slice(0, 6).map((t, i) => ({ n: i + 1, t, g: i === 5 ? 'Sent' : 'Grade A' })),
+      nodes, road, sheet: s.open > 0, close: () => this.setState({ open: 0 }), dayLine: 'Day ' + s.open + ' of 18', dayTitle: T[s.open - 1] || '',
+      locked: s.open > s.now, unlocked: s.open <= s.now, goNow: () => this.setState({ open: s.now }), stops,
+      finText: past ? 'Back to the path' : left ? left + (left === 1 ? ' step left' : ' steps left') : 'Finish day ' + s.now, finBg: left ? '#efe8d4' : '#f7cf1b', finEdge: left ? '#cbbd9b' : '#c79f00',
+      finish: () => { if (past) this.setState({ open: 0 }); else if (!left && s.now === 18) this.setState({ open: 0, scr: 'cert' }); else if (!left) this.setState({ now: s.now + 1, open: 0, did: {} }); }
+    };
+  }
+}
+start(Component);
+</script>
+</body>
+</html>
