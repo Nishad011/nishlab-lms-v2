@@ -1,7 +1,11 @@
-/* NISHLAB LMS v2 — app logic (student, trainer, admin) */
+/* NISHLAB LMS v3 — app logic (student, trainer, admin) */
 (function () {
 "use strict";
 var B = window.LMS_BACKEND, DB = B.db;
+/* Clean addresses: /courses, /b/<batch>/d/3. The page sets <base>, so links in this file are relative to the site root. */
+var ROOT = new URL(".", document.baseURI).href, ROUTES = /^(app|b|c|ansys|certs|profile|courses|batches|people|portfolio)(\/|$)/;
+function here() { return location.href.split(/[?#]/)[0].slice(ROOT.length).replace(/^app(\.html)?$/, "").replace(/\/+$/, "") || "app"; }
+function go(p) { history.pushState(null, "", ROOT + p); route(); }
 var CERT_START = 2053; // NLC-2026-2051 and 2052 were issued before the LMS
 
 /* ---------------- helpers ---------------- */
@@ -86,7 +90,7 @@ function notifyMail(body) {
     B.auth.getToken().then(function (t) { body.action = "notify"; body.token = t; return NLF.api(body); }).catch(function () {});
   } catch (e) {}
 }
-function verifyUrl(id) { return location.href.replace(/app\.html.*$/, "verify.html?id=" + encodeURIComponent(id)); }
+function verifyUrl(id) { return (ROOT + "verify?id=" + encodeURIComponent(id)); }
 
 /* ---------------- state ---------------- */
 var ME = null; // {uid, email, name, role, isApproved, phone}
@@ -133,7 +137,7 @@ function nextSession(sessions) {
 
 /* ---------------- boot ---------------- */
 B.auth.onChange(async function (u) {
-  if (!u) { location.href = "index.html"; return; }
+  if (!u) { location.href = ROOT; return; }
   try {
     var p = await DB.get("users/" + u.uid);
     if (!p) {
@@ -156,7 +160,7 @@ function showWho(p) {
   $("#userName").textContent = p.name || p.email || "";
   $("#avatar").textContent = initials(p.name || p.email);
   $("#roleChip").textContent = p.role === "admin" ? "Admin" : p.role === "trainer" ? "Trainer" : "Student";
-  $("#signOut").onclick = function () { B.auth.signOut().then(function () { location.href = "index.html"; }); };
+  $("#signOut").onclick = function () { B.auth.signOut().then(function () { location.href = ROOT; }); };
 }
 function initials(n) { var p = String(n || "?").trim().split(/[\s@.]+/).filter(Boolean); return ((p[0] || "?")[0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); }
 function firstName(n) { var f = String(n || "").trim().split(/\s+/)[0] || ""; return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase(); }
@@ -175,25 +179,34 @@ var IC = {
 };
 function ico(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || "") + "</svg>"; }
 var NAV = {
-  student: [["#/", "dash", "Dashboard"], ["#/courses", "book", "Courses"], ["#/certs", "award", "Certificates"], ["#/profile", "user", "Profile"]],
-  trainer: [["#/", "dash", "Dashboard"], ["#/courses", "book", "Course content"], ["#/profile", "user", "Profile"]],
-  admin: [["#/", "dash", "Dashboard"], ["#/batches", "batch", "Batches"], ["#/courses", "book", "Courses"], ["#/people", "people", "People"], ["#/certs", "award", "Certificates"]]
+  student: [["app", "dash", "Dashboard"], ["courses", "book", "Courses"], ["certs", "award", "Certificates"], ["profile", "user", "Profile"]],
+  trainer: [["app", "dash", "Dashboard"], ["courses", "book", "Course content"], ["profile", "user", "Profile"]],
+  admin: [["app", "dash", "Dashboard"], ["batches", "batch", "Batches"], ["courses", "book", "Courses"], ["people", "people", "People"], ["certs", "award", "Certificates"]]
 };
 function buildNav() {
   $("#side").innerHTML = (NAV[ME.role] || NAV.student).map(function (n) { return '<a href="' + n[0] + '">' + ico(n[1]) + "<span>" + esc(n[2]) + "</span></a>"; }).join("");
 }
 function markNav(h) {
   $$("#side > a").forEach(function (a) {
-    var href = a.getAttribute("href"), inBatch = h.indexOf("#/b/") === 0;
-    var on = inBatch ? (ME.role === "admin" ? href === "#/batches" : href === "#/") : href === "#/" ? (h === "#/" || h === "") : h.indexOf(href) === 0;
+    var href = a.getAttribute("href"), inBatch = h.indexOf("b/") === 0;
+    var on = inBatch ? (ME.role === "admin" ? href === "batches" : href === "app") : href === "app" ? h === "app" : h.split("/")[0] === href;
     a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   if (typeof markDm === "function") markDm(h);
 }
-window.addEventListener("hashchange", function () { if (ME) route(); });
+window.addEventListener("popstate", function () { if (ME) route(); });
+/* old #/ links (bookmarks, sent emails) keep working */
+if (/^#\//.test(location.hash)) history.replaceState(null, "", ROOT + (location.hash.slice(2) || "app"));
+window.addEventListener("hashchange", function () { if (ME && /^#\//.test(location.hash)) { history.replaceState(null, "", ROOT + (location.hash.slice(2) || "app")); route(); } });
+document.addEventListener("click", function (e) {
+  if (!ME || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  var a = e.target.closest("a[href]"); if (!a || a.target || a.href.indexOf(ROOT) !== 0) return;
+  var p = a.href.slice(ROOT.length); if (!ROUTES.test(p)) return;
+  e.preventDefault(); if (p === here()) { window.scrollTo(0, 0); return route(); } go(p);
+});
 var routeToken = 0;
 async function route() {
-  var h = location.hash || "#/", parts = h.replace(/^#\/?/, "").split("/").filter(Boolean);
+  var h = here(), parts = h === "app" ? [] : h.split("/").filter(Boolean).map(decodeURIComponent);
   markNav(h);
   var tok = ++routeToken;
   view.innerHTML = spinner();
@@ -213,7 +226,7 @@ async function route() {
     else if (parts[0] === "c" && parts[1]) fn = function () { return r === "student" ? courseOutline(parts[1]) : courseEditor(parts[1]); };
     else if (parts[0] === "batches" && r === "admin") fn = adminBatches;
     else if (parts[0] === "people" && r === "admin") fn = function () { return adminPeople(parts[1] || "students"); };
-    else fn = function () { view.innerHTML = '<div class="empty">Page not found. <a href="#/">Go to the start</a>.</div>'; };
+    else fn = function () { view.innerHTML = '<div class="empty">Page not found. <a href="app">Go to the start</a>.</div>'; };
     var html = await fn();
     if (tok !== routeToken) return;
     if (typeof html === "string") view.innerHTML = html;
@@ -221,17 +234,19 @@ async function route() {
     if (parts.length) refreshRail(false);
   } catch (e) {
     if (tok !== routeToken) return;
-    view.innerHTML = '<div class="err-box">' + esc(friendly(e)) + '</div><p><a class="btn line sm" href="#/">Back</a></p>';
+    view.innerHTML = '<div class="err-box">' + esc(friendly(e)) + '</div><p><a class="btn line sm" href="app">Back</a></p>';
     console.error(e);
   }
 }
-function render(html, after) { view.innerHTML = html; if (after) after(); }
+function render(html, after) {
+  view.innerHTML = html; if (after) after();
+  var on = view.querySelector(".tabs .on"); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 16; // keep the open tab in sight on phones
+}
 
 /* ======================================================================
    DASHBOARD (home screens, right rail, next-class countdown)
    ====================================================================== */
 var DASH = null, CD_TIMER = null;
-var KCOL = ["#9b5cf6", "#ffa53a", "#4f9dff", "#ff3f8e", "#3ecf8e"];
 
 function parseTiming(t) {
   var m = String(t || "").match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:(?:-|–|—|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?)?/i);
@@ -286,35 +301,35 @@ function buildTasks(D) {
     D.list.forEach(function (x) {
       var subs = {}; x.subs.forEach(function (s) { subs[s.key] = s; });
       x.subs.filter(function (s) { return s.status === "redo"; }).forEach(function (s) {
-        T.push({ title: "Redo " + (s.key === "capstone" ? "capstone" : isDayKey(s.key) ? "Day " + s.key.slice(1) : "assignment"), tag: "#" + (x.c.code || "course").toLowerCase(), note: "Trainer asked", href: "#/b/" + x.b.id + (s.key === "capstone" ? "" : isDayKey(s.key) ? "/d/" + s.key.slice(1) : "/res") });
+        T.push({ title: "Redo " + (s.key === "capstone" ? "capstone" : isDayKey(s.key) ? "Day " + s.key.slice(1) : "assignment"), tag: "#" + (x.c.code || "course").toLowerCase(), note: "Trainer asked", href: "b/" + x.b.id + (s.key === "capstone" ? "" : isDayKey(s.key) ? "/d/" + s.key.slice(1) : "/res") });
       });
       var held = x.ses.filter(function (s) { return (s.date || "") <= t; }).slice().reverse();
       var seen = {};
       held.forEach(function (s) {
         var d = +s.day; if (!d || seen[d] || subs["d" + d]) return; seen[d] = 1;
-        T.push({ title: "Day " + d + " assignment", tag: "#" + (x.c.code || "course").toLowerCase(), note: s.date === t ? "Due today" : "Pending", href: "#/b/" + x.b.id + "/d/" + d });
+        T.push({ title: "Day " + d + " assignment", tag: "#" + (x.c.code || "course").toLowerCase(), note: s.date === t ? "Due today" : "Pending", href: "b/" + x.b.id + "/d/" + d });
       });
     });
   } else {
     if (ME.role === "admin") {
       var pend = D.users.filter(function (u) { return u.role === "trainer" && !u.isApproved; }).length;
-      if (pend) T.push({ title: "Approve " + pend + " trainer" + (pend > 1 ? "s" : ""), tag: "#people", note: "Waiting", href: "#/people/trainers" });
+      if (pend) T.push({ title: "Approve " + pend + " trainer" + (pend > 1 ? "s" : ""), tag: "#people", note: "Waiting", href: "people/trainers" });
       var inAny = {}; D.list.forEach(function (x) { (x.b.studentIds || []).forEach(function (u) { inAny[u] = 1; }); });
       var loose = D.users.filter(function (u) { return u.role === "student" && !inAny[u.id]; }).length;
-      if (loose) T.push({ title: loose + " student" + (loose > 1 ? "s" : "") + " not in a batch", tag: "#batches", note: "Add them", href: "#/people/students" });
-      if (!D.courses.length) T.push({ title: "Load the course syllabus", tag: "#courses", note: "One click", href: "#/courses" });
+      if (loose) T.push({ title: loose + " student" + (loose > 1 ? "s" : "") + " not in a batch", tag: "#batches", note: "Add them", href: "people/students" });
+      if (!D.courses.length) T.push({ title: "Load the course syllabus", tag: "#courses", note: "One click", href: "courses" });
     }
     D.list.forEach(function (x) {
       if (x.b.status === "completed") return;
       var code = "#" + (x.c.code || "batch").toLowerCase();
       var due = x.subs.filter(function (s) { return s.status === "submitted"; }).length;
-      if (due) T.push({ title: "Review " + due + " submission" + (due > 1 ? "s" : ""), tag: code, note: x.b.name, href: "#/b/" + x.b.id + "/work" });
+      if (due) T.push({ title: "Review " + due + " submission" + (due > 1 ? "s" : ""), tag: code, note: x.b.name, href: "b/" + x.b.id + "/work" });
       var n = (x.b.studentIds || []).length;
       x.ses.filter(function (s) { return (s.date || "") <= t && n && !(s.present || []).length; }).slice(-2).forEach(function (s) {
-        T.push({ title: "Mark attendance · Day " + s.day, tag: code, note: fmtDate(s.date), href: "#/b/" + x.b.id + "/classes" });
+        T.push({ title: "Mark attendance · Day " + s.day, tag: code, note: fmtDate(s.date), href: "b/" + x.b.id + "/classes" });
       });
-      if (ME.role === "admin" && !x.b.trainerId) T.push({ title: "Assign a trainer", tag: code, note: x.b.name, href: "#/b/" + x.b.id + "/settings" });
-      if (!x.ses.some(function (s) { return (s.date || "") >= t; })) T.push({ title: "Schedule next class", tag: code, note: x.b.name, href: "#/b/" + x.b.id + "/classes" });
+      if (ME.role === "admin" && !x.b.trainerId) T.push({ title: "Assign a trainer", tag: code, note: x.b.name, href: "b/" + x.b.id + "/settings" });
+      if (!x.ses.some(function (s) { return (s.date || "") >= t; })) T.push({ title: "Schedule next class", tag: code, note: x.b.name, href: "b/" + x.b.id + "/classes" });
     });
   }
   return T;
@@ -327,15 +342,15 @@ async function refreshRail(force) {
 function klassCard(ev, i, withJoin) {
   var meet = ev.s.meetLink || ev.b.meetLink;
   var who = ME.role === "student" ? (ev.b.trainerName || "NISHLAB mentor") : ev.b.name;
-  var href = ME.role === "student" ? "#/b/" + ev.b.id + "/d/" + ev.s.day : "#/b/" + ev.b.id + "/classes";
-  return '<div class="klass" style="--k:' + KCOL[i % KCOL.length] + '"><a href="' + esc(href) + '" style="text-decoration:none"><h4>' + esc(ev.c.code || "") + " · Day " + esc(ev.s.day) + '</h4><p class="small muted" style="margin-top:2px">' + esc(ev.s.topic || ev.c.title || "") + "</p></a>" +
+  var href = ME.role === "student" ? "b/" + ev.b.id + "/d/" + ev.s.day : "b/" + ev.b.id + "/classes";
+  return '<div class="klass"><a href="' + esc(href) + '" style="text-decoration:none"><h4>' + esc(ev.c.code || "") + " · Day " + esc(ev.s.day) + '</h4><p class="small muted" style="margin-top:2px">' + esc(ev.s.topic || ev.c.title || "") + "</p></a>" +
     '<div class="meta"><span>' + ico("user") + esc(who) + "</span>" + (ME.role === "student" ? "" : "<span>" + ico("clock") + durTxt(ev.mins) + "</span>") + "</div>" +
     (withJoin && isUrl(meet) ? '<a class="btn sm" href="' + esc(meet) + '" target="_blank" rel="noopener">Join class</a>' : "") + "</div>";
 }
 function renderRail(D) {
   var now = new Date(), t = today();
   var todays = D.events.filter(function (e) { return e.s.date === t; });
-  var html = '<section><div class="rail-h"><div><h2>Your classes</h2><p>Today, ' + now.toLocaleDateString("en-IN", { day: "numeric", month: "short" }).toUpperCase() + '</p></div><a href="#/" aria-label="Dashboard">' + ico("cal") + "</a></div>";
+  var html = '<section><div class="rail-h"><div><h2>Your classes</h2><p>Today, ' + now.toLocaleDateString("en-IN", { day: "numeric", month: "short" })+ '</p></div><a href="app" aria-label="Dashboard">' + ico("cal") + "</a></div>";
   if (todays.length) {
     var nowPlaced = false, rows = [];
     todays.forEach(function (e, i) {
@@ -366,7 +381,7 @@ function renderSideCard(D) {
   var nx = D.events.filter(function (e) { return e.end > now; })[0];
   if (CD_TIMER) { clearInterval(CD_TIMER); CD_TIMER = null; }
   el.hidden = false;
-  if (!nx) { el.innerHTML = "<p>No upcoming class yet.</p>" + (ME.role !== "student" && D.list[0] ? '<a class="btn sm block" href="#/b/' + esc(D.list[0].b.id) + '/classes">Add a class</a>' : '<p class="small" style="opacity:.85;margin-top:6px;font-weight:400">You will see a countdown here once it is scheduled.</p>'); return; }
+  if (!nx) { el.innerHTML = "<p>No upcoming class yet.</p>" + (ME.role !== "student" && D.list[0] ? '<a class="btn sm block" href="b/' + esc(D.list[0].b.id) + '/classes">Add a class</a>' : '<p class="small" style="opacity:.85;margin-top:6px;font-weight:400">You will see a countdown here once it is scheduled.</p>'); return; }
   var meet = nx.s.meetLink || nx.b.meetLink;
   if (!nx.known) {
     el.innerHTML = "<p>Next class: " + esc(nx.c.code || "") + " Day " + esc(nx.s.day) + '</p><p class="small" style="font-weight:400;margin-top:6px;opacity:.9">' + (nx.s.date === today() ? "Today" : nx.start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })) + (ME.role === "student" ? "" : " · add a timing like 8–10 PM in batch Settings to show a countdown") + "</p>" + (isUrl(meet) ? '<a class="btn sm block" href="' + esc(meet) + '" target="_blank" rel="noopener">Join class</a>' : "");
@@ -377,7 +392,7 @@ function renderSideCard(D) {
     if (ms <= 0) { el.innerHTML = "<p>" + esc(nx.c.code || "") + " Day " + esc(nx.s.day) + " is live now</p>" + (isUrl(meet) ? '<a class="btn sm block" href="' + esc(meet) + '" target="_blank" rel="noopener">Join class</a>' : ""); return; }
     var m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
     function u(v, l) { var s = String(Math.min(v, 99)).padStart(2, "0"); return '<div class="u"><div><i>' + s[0] + "</i><i>" + s[1] + "</i></div><span>" + l + "</span></div>"; }
-    el.innerHTML = "<p>Next class: " + esc(nx.c.code || "") + " Day " + esc(nx.s.day) + "</p>" + '<div class="cd" aria-label="Starts in ' + d + " days " + h + " hours " + mm + ' minutes">' + u(d, "DAYS") + "<b>:</b>" + u(h, "HOURS") + "<b>:</b>" + u(mm, "MINUTES") + "</div>";
+    el.innerHTML = "<p>Next class: " + esc(nx.c.code || "") + " Day " + esc(nx.s.day) + "</p>" + '<div class="cd" aria-label="Starts in ' + d + " days " + h + " hours " + mm + ' minutes">' + u(d, "days") + "<b>:</b>" + u(h, "hours") + "<b>:</b>" + u(mm, "min") + "</div>";
   }
   draw(); CD_TIMER = setInterval(draw, 30000);
 }
@@ -388,15 +403,6 @@ function weekBuckets(n) {
   var out = []; for (var i = n - 1; i >= 0; i--) { var s = new Date(d); s.setDate(s.getDate() - i * 7); out.push(s); } return out;
 }
 function bucketIdx(weeks, dt) { if (!dt) return -1; for (var i = weeks.length - 1; i >= 0; i--) if (dt >= weeks[i]) return (i === weeks.length - 1 || dt < weeks[i + 1]) ? i : -1; return -1; }
-function smooth(pts) {
-  if (!pts.length) return "";
-  var d = "M" + pts[0][0] + "," + pts[0][1];
-  for (var i = 0; i < pts.length - 1; i++) {
-    var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    d += " C" + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + "," + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1) + " " + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + "," + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1) + " " + p2[0] + "," + p2[1];
-  }
-  return d;
-}
 function progressChart(D, title) {
   var weeks = weekBuckets(8), A = weeks.map(function () { return 0; }), Bv = A.slice(), now = new Date();
   var student = ME.role === "student";
@@ -406,78 +412,49 @@ function progressChart(D, title) {
     var i = bucketIdx(weeks, e.start); if (i >= 0) A[i]++;
   });
   D.list.forEach(function (x) { x.subs.forEach(function (s) { var i = bucketIdx(weeks, tsDate(s.submittedAt)); if (i >= 0) Bv[i]++; }); });
-  var W = 640, H = 230, L = 34, R = 14, T = 14, Bt = 30, max = Math.max(4, Math.max.apply(null, A.concat(Bv)));
-  max = Math.ceil(max / 4) * 4;
-  var x = function (i) { return L + i * (W - L - R) / (weeks.length - 1); }, y = function (v) { return T + (H - T - Bt) * (1 - v / max); };
-  var pa = A.map(function (v, i) { return [+x(i).toFixed(1), +y(v).toFixed(1)]; }), pb = Bv.map(function (v, i) { return [+x(i).toFixed(1), +y(v).toFixed(1)]; });
-  var grid = "";
-  for (var g = 0; g <= 4; g++) { var gv = max * g / 4; grid += '<text x="' + (L - 10) + '" y="' + (y(gv) + 4) + '" text-anchor="end" font-size="11" fill="#9b9ecf">' + gv + "</text>"; }
-  weeks.forEach(function (w, i) {
-    grid += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + T + '" y2="' + (H - Bt) + '" stroke="rgba(255,255,255,.08)"/>' +
-      '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#9b9ecf">' + w.toLocaleDateString("en-IN", { day: "numeric", month: "short" }).toUpperCase() + "</text>";
-  });
-  var la = smooth(pa), last = pa[pa.length - 1];
+  var max = Math.max(4, Math.max.apply(null, A.concat(Bv)));
   var lab = student ? ["Classes attended", "Assignments sent"] : ["Classes held", "Submissions"];
   var total = A.reduce(function (s, v) { return s + v; }, 0) + Bv.reduce(function (s, v) { return s + v; }, 0);
-  return '<section class="panel"><div class="panel-h"><h2>' + esc(title) + '<small>last 8 weeks</small></h2></div><div class="chart-wrap">' +
-    '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(lab[0] + ": " + A.join(", ") + ". " + lab[1] + ": " + Bv.join(", ")) + '">' +
-    '<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3f8e" stop-opacity=".45"/><stop offset="1" stop-color="#ff3f8e" stop-opacity="0"/></linearGradient></defs>' + grid +
-    '<path d="' + la + " L" + last[0] + "," + (H - Bt) + " L" + pa[0][0] + "," + (H - Bt) + ' Z" fill="url(#ga)"/>' +
-    '<path d="' + smooth(pb) + '" fill="none" stroke="#4f9dff" stroke-width="2.5" stroke-linecap="round"/>' +
-    '<path d="' + la + '" fill="none" stroke="#ff3f8e" stroke-width="3" stroke-linecap="round"/>' +
-    '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="6" fill="#ff3f8e" stroke="#fff" stroke-width="2"/></svg>' +
-    '<div class="legend"><span><i style="background:#ff3f8e"></i>' + lab[0] + '</span><span><i style="background:#4f9dff"></i>' + lab[1] + "</span></div></div>" +
+  var bar = function (v, k) { return '<i class="' + k + '" style="height:' + (v / max * 100).toFixed(1) + '%">' + (v ? "<b>" + v + "</b>" : "") + "</i>"; };
+  return '<section class="panel"><div class="panel-h"><h2>' + esc(title) + '<small>last 8 weeks</small></h2><div class="legend"><span><i class="a"></i>' + lab[0] + '</span><span><i class="b"></i>' + lab[1] + "</span></div></div>" +
+    '<div class="weeks" role="img" aria-label="' + esc(lab[0] + ": " + A.join(", ") + ". " + lab[1] + ": " + Bv.join(", ")) + '">' +
+    weeks.map(function (w, i) { return '<div><div class="cols">' + bar(A[i], "a") + bar(Bv[i], "b") + "</div><span>" + w.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + "</span></div>"; }).join("") + "</div>" +
     (total ? "" : '<p class="small muted" style="margin-top:6px">Your chart fills up as classes are held and work is submitted.</p>') + "</section>";
-}
-function heroArt() {
-  function gear(cx, cy, r, n, depth) {
-    var d = "", st = Math.PI * 2 / n;
-    for (var i = 0; i < n; i++) {
-      var a = i * st, pts = [[a - st * .27, r], [a - st * .17, r + depth], [a + st * .17, r + depth], [a + st * .27, r], [a + st * .73, r]];
-      pts.forEach(function (p, j) { d += (i === 0 && j === 0 ? "M" : "L") + (cx + Math.cos(p[0]) * p[1]).toFixed(1) + "," + (cy + Math.sin(p[0]) * p[1]).toFixed(1); });
-    }
-    return d + "Z";
-  }
-  return '<svg class="art" viewBox="0 0 320 230" aria-hidden="true"><defs>' +
-    '<linearGradient id="hg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff8a4c"/></linearGradient>' +
-    '<linearGradient id="hg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff86c0"/><stop offset="1" stop-color="#c94bf0"/></linearGradient>' +
-    '<linearGradient id="hg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4ff"/><stop offset="1" stop-color="#3d63e8"/></linearGradient>' +
-    '<radialGradient id="hg4" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#bfe3ff"/><stop offset="1" stop-color="#4f7dff"/></radialGradient></defs>' +
-    '<ellipse cx="170" cy="206" rx="132" ry="18" fill="#2a1f66" opacity=".55"/>' +
-    '<g transform="translate(84 58) rotate(-8)"><rect width="150" height="112" rx="8" fill="url(#hg3)"/>' +
-    '<g stroke="rgba(255,255,255,.22)" stroke-width="1">' + [18, 36, 54, 72, 90].map(function (v) { return '<line x1="0" x2="150" y1="' + v + '" y2="' + v + '"/>'; }).join("") + [25, 50, 75, 100, 125].map(function (v) { return '<line y1="0" y2="112" x1="' + v + '" x2="' + v + '"/>'; }).join("") + "</g>" +
-    '<path d="M22 86 L22 30 L70 30 L70 54 L118 54 L118 86 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="46" cy="58" r="10" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="98" cy="70" r="6" fill="none" stroke="#fff" stroke-width="2"/></g>' +
-    '<path d="' + gear(232, 150, 34, 12, 9) + '" fill="url(#hg2)"/><circle cx="232" cy="150" r="14" fill="#5b3eb6"/><circle cx="232" cy="150" r="6" fill="#ffd1ea"/>' +
-    '<path d="' + gear(282, 104, 18, 9, 6) + '" fill="url(#hg1)"/><circle cx="282" cy="104" r="7" fill="#5b3eb6"/>' +
-    '<g transform="translate(70 22)"><circle cx="0" cy="0" r="7" fill="#fff"/><path d="M-3 4 L-30 104 M3 4 L26 104" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M-16 54 Q0 64 13 54" stroke="#fff" stroke-width="3" fill="none"/><path d="M26 104 l4 14 l-9 -6 z" fill="url(#hg1)"/></g>' +
-    '<circle cx="40" cy="172" r="22" fill="url(#hg4)"/><ellipse cx="40" cy="172" rx="34" ry="8" fill="none" stroke="#ffd27a" stroke-width="2.5" transform="rotate(-18 40 172)"/>' +
-    '<path d="M270 30 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z" fill="#fff" opacity=".9"/><circle cx="296" cy="64" r="3" fill="#fff" opacity=".7"/><circle cx="24" cy="110" r="3" fill="#ffd27a"/></svg>';
 }
 function helloHead(sub) {
   return '<header class="hello"><div><h1>Hello ' + esc(firstName(ME.name) || "there") + "!</h1><p>" + esc(sub) + '</p></div><span class="date">' + ico("cal") + new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + "</span></header>";
 }
-function hero(title, text, btns) {
-  return '<section class="hero"><div><h2>' + esc(title) + "</h2><p>" + text + '</p><div class="row">' + btns + "</div></div>" + heroArt() + "</section>";
+/* The next class as a drawing-sheet title block: ruled cells, one fact in each. */
+function sheet(title, text, btns, cells) {
+  return '<section class="sheet"><div class="sheet-main"><h2>' + esc(title) + "</h2>" + (text ? "<p>" + text + "</p>" : "") + '<div class="row">' + btns + "</div></div>" +
+    (cells.length ? '<dl class="sheet-block">' + cells.map(function (c) { return "<div><dt>" + esc(c[0]) + "</dt><dd>" + esc(c[1]) + "</dd></div>"; }).join("") + "</dl>" : "") + "</section>";
+}
+/* One tick per course day; ticked days are filled. */
+function ruler(total, days) {
+  if (!total || total > 80) return "";
+  var h = ""; for (var i = 1; i <= total; i++) h += "<i" + (days[i] ? ' class="on"' : "") + "></i>";
+  return '<div class="ruler" aria-hidden="true">' + h + "</div>";
 }
 function courseCardHtml(x, student) {
-  var c = x.c, b = x.b, total = c.days || 0, done, label, facts, go;
+  var c = x.c, b = x.b, total = c.days || 0, done, facts, go, marks = {};
   if (student) {
     done = x.prog ? (x.prog.completedDays || []).length : 0;
+    if (x.prog) (x.prog.completedDays || []).forEach(function (d) { marks[d] = 1; });
     var att = attendance(ME.uid, x.ses);
     facts = [["book", total + " Lessons"], ["clock", (c.hours || "–") + " Hours"], ["batch", (b.studentIds || []).length + " in batch"], ["check", (att.pct == null ? "–" : att.pct + "%") + " attendance"]];
     go = "View Course";
   } else {
     var days = {}; x.ses.filter(function (s) { return (s.date || "") <= today(); }).forEach(function (s) { days[s.day] = 1; });
-    done = Object.keys(days).length;
+    done = Object.keys(days).length; marks = days;
     var due = x.subs.filter(function (s) { return s.status === "submitted"; }).length;
     facts = [["book", total + " Days"], ["clock", (c.hours || "–") + " Hours"], ["batch", (b.studentIds || []).length + ((b.studentIds || []).length === 1 ? " Student" : " Students")], ["list", due + " to review"]];
     go = "Open batch";
   }
   var p = pct(done, total);
-  return '<a class="ccard" href="#/b/' + esc(b.id) + '"><div class="top"><div class="row"><h3>' + esc(student ? c.title : b.name) + '</h3><span class="code">' + esc(c.code || "") + "</span></div>" +
+  return '<a class="ccard" href="b/' + esc(b.id) + '"><div class="top"><div class="row"><h3>' + esc(student ? c.title : b.name) + '</h3><span class="code">' + esc(c.code || "") + "</span></div>" +
     '<div class="by"><span class="avatar sm">' + esc(initials(b.trainerName || "N")) + "</span>" + esc(student ? (b.trainerName || "NISHLAB mentor") : (c.title || "") + (b.trainerName ? " · " + b.trainerName : "")) + "</div></div>" +
     '<div class="facts">' + facts.map(function (f) { return "<span>" + ico(f[0]) + esc(f[1]) + "</span>"; }).join("") + "</div>" +
-    '<div class="prog"><span>' + done + "/" + total + '</span><div class="bar"><i style="width:' + p + '%"></i></div><span>' + p + "%</span></div>" +
+    '<div class="prog">' + ruler(total, marks) + "<span>" + done + " of " + total + (student ? " days done" : " days held") + "</span><span>" + p + "%</span></div>" +
     '<span class="go">' + go + "</span></a>";
 }
 
@@ -486,22 +463,23 @@ async function studentHome() {
   var D = await loadDash(true); renderRail(D); renderSideCard(D);
   var now = new Date(), nx = D.events.filter(function (e) { return e.end > now; })[0];
   var cur = D.list.filter(function (x) { return x.b.status !== "completed"; })[0] || D.list[0];
-  var btns = "", text;
+  var btns = "", text, ttl = "Draw it. Model it. Simulate it.", cells = [];
   if (nx) {
     var meet = nx.s.meetLink || nx.b.meetLink;
-    text = "Next class: <b>" + esc(nx.c.code || "") + " Day " + esc(nx.s.day) + "</b>" + (nx.s.topic ? " · " + esc(nx.s.topic) : "") + "<br>" + nx.start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) + (nx.known && ME.role !== "student" ? ", " + hm(nx.start) : "");
-    if (isUrl(meet)) btns += '<a class="btn coral" href="' + esc(meet) + '" target="_blank" rel="noopener">Join live class</a>';
-    btns += '<a class="btn line" href="#/b/' + esc(nx.b.id) + "/d/" + esc(nx.s.day) + '" style="color:#fff">Open Day ' + esc(nx.s.day) + "</a>";
+ttl = (nx.c.code || "Class") + " Day " + nx.s.day + (nx.s.topic ? ": " + nx.s.topic : ""); text = "Your next class.";
+    cells = [["Course", nx.c.title || nx.c.code || ""], ["Day", nx.s.day + (nx.c.days ? " of " + nx.c.days : "")], ["Date", nx.start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })], ["Trainer", nx.b.trainerName || "NISHLAB mentor"]];
+    if (isUrl(meet)) btns += '<a class="btn" href="' + esc(meet) + '" target="_blank" rel="noopener">Join live class</a>';
+    btns += '<a class="btn line" href="b/' + esc(nx.b.id) + "/d/" + esc(nx.s.day) + '">Open Day ' + esc(nx.s.day) + "</a>";
   } else if (cur) {
     var dn = cur.prog ? (cur.prog.completedDays || []) : [], nd = 1; while (dn.indexOf(nd) >= 0) nd++;
     text = "Watch the lessons, practise every day and send your work. Your trainer reviews each submission.";
-    btns = '<a class="btn coral" href="#/b/' + esc(cur.b.id) + "/d/" + Math.min(nd, cur.c.days || nd) + '">Continue Day ' + Math.min(nd, cur.c.days || nd) + "</a>";
+    btns = '<a class="btn" href="b/' + esc(cur.b.id) + "/d/" + Math.min(nd, cur.c.days || nd) + '">Continue Day ' + Math.min(nd, cur.c.days || nd) + "</a>";
   } else {
     text = "Once your fee is confirmed, the admin adds you to your batch and your course appears here.";
-    btns = '<a class="btn coral" href="https://wa.me/918424099617" target="_blank" rel="noopener">WhatsApp us</a>';
+    btns = '<a class="btn" href="https://wa.me/918424099617" target="_blank" rel="noopener">WhatsApp us</a>';
   }
-  var html = helloHead("Welcome back, keep building every day.") + hero("Draw it. Model it. Simulate it.", text, btns) + progressChart(D, "Your progress") +
-    '<div class="sec-h"><h2>Your courses<small>' + D.list.length + " result" + (D.list.length === 1 ? "" : "s") + "</small></h2>" + (D.certs.length ? '<a href="#/certs">My certificates</a>' : "") + "</div>" +
+  var html = helloHead("Welcome back, keep building every day.") + sheet(ttl, text, btns, cells) + progressChart(D, "Your progress") +
+    '<div class="sec-h"><h2>Your courses<small>' + D.list.length + " result" + (D.list.length === 1 ? "" : "s") + "</small></h2>" + (D.certs.length ? '<a href="certs">My certificates</a>' : "") + "</div>" +
     (D.list.length ? '<div class="ccards">' + D.list.map(function (x) { return courseCardHtml(x, true); }).join("") + "</div>" : '<div class="empty">You are not in a batch yet. Questions? WhatsApp <a href="https://wa.me/918424099617">+91 84240 99617</a>.</div>');
   return render(html);
 }
@@ -511,9 +489,9 @@ async function trainerHome() {
   var now = new Date(), nx = D.events.filter(function (e) { return e.end > now; })[0];
   var todayN = D.events.filter(function (e) { return e.s.date === today(); }).length;
   var text = (todayN ? "You have <b>" + todayN + " class" + (todayN > 1 ? "es" : "") + "</b> today. " : "") + "After each class, tick attendance and paste the recording link so students can revise.";
-  var btns = nx ? '<a class="btn coral" href="#/b/' + esc(nx.b.id) + '/classes">Open ' + esc(nx.c.code || "") + " Day " + esc(nx.s.day) + "</a>" : (D.list[0] ? '<a class="btn coral" href="#/b/' + esc(D.list[0].b.id) + '/classes">Add a class</a>' : "");
-  btns += '<a class="btn line" href="#/courses" style="color:#fff">Course content</a>';
-  var html = helloHead("Here is what your batches need today.") + hero("Teach it once. Make it stick.", text, btns) + progressChart(D, "Batch activity") +
+  var btns = nx ? '<a class="btn" href="b/' + esc(nx.b.id) + '/classes">Open ' + esc(nx.c.code || "") + " Day " + esc(nx.s.day) + "</a>" : (D.list[0] ? '<a class="btn" href="b/' + esc(D.list[0].b.id) + '/classes">Add a class</a>' : "");
+  btns += '<a class="btn line" href="courses">Course content</a>';
+  var html = helloHead("Here is what your batches need today.") + sheet(nx ? (nx.c.code || "Class") + " Day " + nx.s.day + (nx.s.topic ? ": " + nx.s.topic : "") : "Teach it once. Make it stick.", text, btns, nx ? [["Batch", nx.b.name], ["Day", nx.s.day + (nx.c.days ? " of " + nx.c.days : "")], ["Date", nx.start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })], ["Time", nx.known ? hm(nx.start) : "Not set"]] : []) + progressChart(D, "Batch activity") +
     '<div class="sec-h"><h2>Your batches<small>' + D.list.length + " result" + (D.list.length === 1 ? "" : "s") + "</small></h2></div>" +
     (D.list.length ? '<div class="ccards">' + D.list.map(function (x) { return courseCardHtml(x, false); }).join("") + "</div>" : '<div class="empty">No batch is assigned to you yet. The admin assigns trainers to batches.</div>');
   return render(html);
@@ -524,13 +502,12 @@ async function adminHome() {
   var st = D.users.filter(function (u) { return u.role === "student"; }).length;
   var tr = D.users.filter(function (u) { return u.role === "trainer" && u.isApproved; }).length;
   var running = D.list.filter(function (x) { return x.b.status !== "completed"; });
-  var text = "<b>" + st + "</b> student" + (st === 1 ? "" : "s") + " · <b>" + running.length + "</b> running batch" + (running.length === 1 ? "" : "es") + " · <b>" + tr + "</b> trainer" + (tr === 1 ? "" : "s") + " · <b>" + D.certs.length + "</b> certificate" + (D.certs.length === 1 ? "" : "s");
-  var btns = '<a class="btn coral" href="#/batches">New batch</a><a class="btn line" href="#/people" style="color:#fff">Copy sign-up link</a>';
-  var html = helloHead("Here is how NISHLAB is doing today.") + hero("Run every batch from one place.", text, btns) +
-    (!D.courses.length ? '<div class="card next" style="margin-top:20px"><div><h3>Start here: load the course syllabus</h3><p class="muted small" style="margin-top:4px">Creates AutoCAD, SolidWorks and ANSYS with every day from your website syllabus.</p></div><a class="btn" href="#/courses">Load syllabus</a></div>' : "") +
+  var btns = '<a class="btn" href="batches">New batch</a><a class="btn line" href="people">Copy sign-up link</a>';
+  var html = helloHead("Here is how NISHLAB is doing today.") + sheet("Run every batch from one place.", "", btns, [["Students", st], ["Running batches", running.length], ["Trainers", tr], ["Certificates", D.certs.length]]) +
+    (!D.courses.length ? '<div class="card next" style="margin-top:20px"><div><h3>Start here: load the course syllabus</h3><p class="muted small" style="margin-top:4px">Creates AutoCAD, SolidWorks and ANSYS with every day from your website syllabus.</p></div><a class="btn" href="courses">Load syllabus</a></div>' : "") +
     progressChart(D, "Institute activity") +
-    '<div class="sec-h"><h2>Running batches<small>' + running.length + " result" + (running.length === 1 ? "" : "s") + '</small></h2><a href="#/batches">View all</a></div>' +
-    (running.length ? '<div class="ccards">' + running.map(function (x) { return courseCardHtml(x, false); }).join("") + "</div>" : '<div class="empty">No running batch. <a href="#/batches">Create one</a>.</div>');
+    '<div class="sec-h"><h2>Running batches<small>' + running.length + " result" + (running.length === 1 ? "" : "s") + '</small></h2><a href="batches">View all</a></div>' +
+    (running.length ? '<div class="ccards">' + running.map(function (x) { return courseCardHtml(x, false); }).join("") + "</div>" : '<div class="empty">No running batch. <a href="batches">Create one</a>.</div>');
   return render(html);
 }
 
@@ -574,10 +551,10 @@ async function studentBatch(bid) {
   var asgDays = S.asg.length, submitted = S.asg.filter(function (a) { return S.subs["d" + a.day]; }).length, cap = S.subs.capstone;
   var lessons = S.lessons.length ? S.lessons : Array.from({ length: c.days || 0 }, function (_, i) { return { day: i + 1, title: "Day " + (i + 1) }; });
   var meet = (nx && nx.meetLink) || b.meetLink;
-  var html = '<p><a class="btn line sm" href="#/">← My courses</a></p>' +
+  var html = '<p><a class="btn line sm" href="app">← My courses</a></p>' +
     '<div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(c.code || "") + " · " + esc(b.name) + "</p><h1>" + esc(c.title) + '</h1><p>Trainer: ' + esc(b.trainerName || "NISHLAB mentor") + (b.timing ? " · " + esc(b.timing) : "") + "</p></div>" +
     (isUrl(meet) ? '<a class="btn" href="' + esc(meet) + '" target="_blank" rel="noopener">Join live class</a>' : "") + "</div>" +
-    '<div class="row" style="margin:14px 0 4px"><a class="btn line sm" href="#/b/' + esc(bid) + '/res">Course resources</a><a class="btn line sm" href="#/b/' + esc(bid) + '/rec">Class recordings</a><a class="btn line sm" href="#/profile">My portfolio</a></div>' +
+    '<div class="row" style="margin:14px 0 4px"><a class="btn line sm" href="b/' + esc(bid) + '/res">Course resources</a><a class="btn line sm" href="b/' + esc(bid) + '/rec">Class recordings</a><a class="btn line sm" href="profile">My portfolio</a></div>' +
     (nx ? '<div class="card next"><div><p class="mono">Next class</p><h3 style="margin-top:4px">' + fmtDate(nx.date) + " · Day " + esc(nx.day) + ": " + esc(nx.topic || "") + "</h3></div>" + link(nx.meetLink || b.meetLink, "Join on Google Meet", "btn") + "</div>" : "") +
     '<div class="stats" style="margin-top:14px">' +
     '<div class="stat"><b>' + pct(done.length, lessons.length) + '%</b><span>lessons done (' + done.length + "/" + lessons.length + ")</span></div>" +
@@ -588,7 +565,7 @@ async function studentBatch(bid) {
     '<h2 style="margin:22px 0 12px">Day-by-day</h2><div class="timeline">' +
     lessons.map(function (l) {
       var isDone = done.indexOf(l.day) >= 0, sub = S.subs["d" + l.day], sess = S.ses.filter(function (s) { return +s.day === +l.day; })[0];
-      return '<a class="day' + (isDone ? " done" : "") + '" href="#/b/' + esc(bid) + "/d/" + l.day + '"><span class="n">' + (isDone ? "✓ " : "") + "DAY " + String(l.day).padStart(2, "0") + '</span><span class="t">' + esc(l.title) + '</span><span class="chips">' +
+      return '<a class="day' + (isDone ? " done" : "") + '" href="b/' + esc(bid) + "/d/" + l.day + '"><span class="n">' + (isDone ? "✓ " : "") + "Day " + String(l.day).padStart(2, "0") + '</span><span class="t">' + esc(l.title) + '</span><span class="chips">' +
         (sess && sess.recordingUrl ? chip("Recording", "") : "") + (l.videoUrl ? chip("Video", "") : "") + statusChip(sub) + "</span></a>";
     }).join("") + "</div>" +
     '<h2 style="margin:26px 0 12px">Industry capstone</h2><div class="card"><p>' + esc(c.capstone || "Your trainer will share the capstone brief.") + "</p>" +
@@ -625,7 +602,7 @@ async function studentDay(bid, n) {
   var done = ((S.prog && S.prog.completedDays) || []).indexOf(n) >= 0, total = S.lessons.length || c.days || n;
   var emb = driveEmbed(l.videoUrl);
   var recs = sess.filter(function (s) { return isUrl(s.recordingUrl); });
-  var html = '<p><a class="btn line sm" href="#/b/' + esc(bid) + '">← ' + esc(c.title) + "</a></p>" +
+  var html = '<p><a class="btn line sm" href="b/' + esc(bid) + '">← ' + esc(c.title) + "</a></p>" +
     '<div class="page-head" style="margin-top:14px"><div><p class="mono">Day ' + String(n).padStart(2, "0") + " of " + total + "</p><h1>" + esc(l.title) + "</h1></div>" +
     '<button class="btn ' + (done ? "line" : "") + '" id="doneBtn" type="button">' + (done ? "✓ Marked as done" : "Mark this day as done") + "</button></div>" +
     '<div class="stack">' +
@@ -635,8 +612,8 @@ async function studentDay(bid, n) {
     ((l.resourceUrl || recs.length) ? '<div class="card"><h3>Files and recordings</h3><div class="row" style="margin-top:12px">' + link(l.resourceUrl, "Practice files") +
       recs.map(function (s) { return link(s.recordingUrl, "Class recording · " + fmtDate(s.date)); }).join("") + "</div></div>" : "") +
     '<div class="card"><p class="mono">Assignment</p><h3 style="margin-top:6px">' + esc((a && a.title) || "Day " + n + " practice") + '</h3><p style="margin-top:8px;white-space:pre-line">' + esc((a && a.instructions) || "Practise today's commands on your own and share your file as a Google Drive link.") + "</p>" + workBox(S.subs["d" + n], "d" + n) + "</div>" +
-    '<div class="row" style="justify-content:space-between">' + (n > 1 ? '<a class="btn line sm" href="#/b/' + esc(bid) + "/d/" + (n - 1) + '">← Day ' + (n - 1) + "</a>" : "<span></span>") +
-    (n < total ? '<a class="btn line sm" href="#/b/' + esc(bid) + "/d/" + (n + 1) + '">Day ' + (n + 1) + " →</a>" : "") + "</div></div>";
+    '<div class="row" style="justify-content:space-between">' + (n > 1 ? '<a class="btn line sm" href="b/' + esc(bid) + "/d/" + (n - 1) + '">← Day ' + (n - 1) + "</a>" : "<span></span>") +
+    (n < total ? '<a class="btn line sm" href="b/' + esc(bid) + "/d/" + (n + 1) + '">Day ' + (n + 1) + " →</a>" : "") + "</div></div>";
   render(html, function () {
     bindWork(b, "d" + n);
     $("#doneBtn").onclick = async function () {
@@ -670,7 +647,7 @@ async function studentResources(bid) {
         (x.kind === "assignment" ? workBox(sub, key, closed && !sub) : "") + "</div>";
     }).join("") + "</div>" + (sec[0] === "apdl" && b.courseId === "ansys" ? dofCard() : "");
   }).join("");
-  render('<p><a class="btn line sm" href="#/b/' + esc(bid) + '">← ' + esc(c.title) + '</a></p><div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(c.code || "") + "</p><h1>Course resources</h1><p>Software, notes, quizzes, exams and assignments in one place. Upload your assignment right here.</p></div></div>" +
+  render('<p><a class="btn line sm" href="b/' + esc(bid) + '">← ' + esc(c.title) + '</a></p><div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(c.code || "") + "</p><h1>Course resources</h1><p>Software, notes, quizzes, exams and assignments in one place. Upload your assignment right here.</p></div></div>" +
     (body || '<div class="empty">Your trainer has not added resources for this course yet.</div>'), function () { asg.forEach(function (k) { bindWork(b, k); }); });
 }
 function dofCard() {
@@ -687,7 +664,7 @@ function portCard(p, own) {
     '<div class="row" style="margin-top:12px">' + fileBtns(p.fileId, "portfolio/" + p.id, p.fileName, p.fileSize) + "</div>" +
     (own ? '<div class="row" style="margin-top:12px"><label class="row small"><input type="checkbox" data-pub="' + esc(p.id) + '"' + (pub ? " checked" : "") + "> Show on my public portfolio link</label><button class=\"btn danger sm\" type=\"button\" data-pdel=\"" + esc(p.id) + '">Delete</button></div>' : "") + "</div>";
 }
-function publicUrl(uid) { return location.href.replace(/app\.html.*$/, "portfolio.html?u=" + encodeURIComponent(uid)); }
+function publicUrl(uid) { return (ROOT + "portfolio?u=" + encodeURIComponent(uid)); }
 function portfolioSection(items) {
   var anyPub = items.some(function (p) { return p.public === true; });
   return '<h2 style="margin:30px 0 8px">My portfolio</h2><p class="muted small" style="max-width:640px">Upload your best 3D models (STEP). They stay private: only you, your trainer and the admin can open them. Tick "Show on my public portfolio link" to share one with employers.</p>' +
@@ -756,7 +733,7 @@ async function profileView() {
    ====================================================================== */
 function batchCard(b, c) {
   c = c || {};
-  return '<a class="card course-card" href="#/b/' + esc(b.id) + '"><div class="row" style="justify-content:space-between"><span class="code">' + esc(c.code || "") + "</span>" + (b.status === "completed" ? chip("Completed", "ok") : chip("Running", "hot")) + "</div>" +
+  return '<a class="card course-card" href="b/' + esc(b.id) + '"><div class="row" style="justify-content:space-between"><span class="code">' + esc(c.code || "") + "</span>" + (b.status === "completed" ? chip("Completed", "ok") : chip("Running", "hot")) + "</div>" +
     "<div><h3>" + esc(b.name) + '</h3><p class="small muted" style="margin-top:4px">' + esc(c.title || b.courseTitle || "") + "</p></div>" +
     '<div class="kv"><span>Students</span><span>' + (b.studentIds || []).length + "</span></div>" +
     '<div class="kv"><span>Trainer</span><span>' + esc(b.trainerName || "Not assigned") + "</span></div>" +
@@ -773,10 +750,10 @@ async function manageBatch(bid, tab) {
   var M = { b: b, c: r[0] || { title: b.courseTitle, days: 0 }, lessons: r[1], ses: r[2], subs: r[3], prog: r[4], certs: r[5], asg: r[6], res: r[7], recs: r[8] };
   var pendingWork = M.subs.filter(function (s) { return s.status === "submitted"; }).length;
   var tabs = [["classes", "Classes"], ["attendance", "Attendance"], ["recordings", "Recordings"], ["students", "Students"], ["work", "Submissions" + (pendingWork ? " (" + pendingWork + ")" : "")], ["settings", "Settings"]];
-  var head = '<p><a class="btn line sm" href="' + (ME.role === "admin" ? "#/batches" : "#/") + '">← Batches</a></p>' +
+  var head = '<p><a class="btn line sm" href="' + (ME.role === "admin" ? "batches" : "app") + '">← Batches</a></p>' +
     '<div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(M.c.code || "") + " · " + esc(M.c.title) + "</p><h1>" + esc(b.name) + "</h1><p>" + esc(b.trainerName || "No trainer") + (b.timing ? " · " + esc(b.timing) : "") + " · " + (b.studentIds || []).length + ((b.studentIds || []).length === 1 ? " student" : " students") + "</p></div>" +
-    link(b.meetLink, "Open meeting link", "btn line") + '<a class="btn line" href="#/c/' + esc(b.courseId) + '">Course content</a>' + "</div>" +
-    '<nav class="tabs" aria-label="Batch sections">' + tabs.map(function (t) { return '<a href="#/b/' + esc(bid) + "/" + t[0] + '" class="' + (t[0] === tab ? "on" : "") + '">' + esc(t[1]) + "</a>"; }).join("") + "</nav>";
+    link(b.meetLink, "Open meeting link", "btn line") + '<a class="btn line" href="c/' + esc(b.courseId) + '">Course content</a>' + "</div>" +
+    '<nav class="tabs" aria-label="Batch sections">' + tabs.map(function (t) { return '<a href="b/' + esc(bid) + "/" + t[0] + '" class="' + (t[0] === tab ? "on" : "") + '">' + esc(t[1]) + "</a>"; }).join("") + "</nav>";
   var body = tab === "students" ? tabStudents(M) : tab === "work" ? tabWork(M) : tab === "settings" ? await tabSettings(M) : tab === "attendance" ? tabAttendance(M) : tab === "recordings" ? tabRecordings(M) : tabClasses(M);
   render(head + body.html, body.bind);
 }
@@ -793,7 +770,7 @@ function tabClasses(M) {
     '<h2 style="margin:24px 0 12px">Classes (' + M.ses.length + ")</h2>" +
     (M.ses.length ? M.ses.slice().reverse().map(function (s) {
       var pres = s.present || [];
-      return '<details class="edit"><summary><span class="n">DAY ' + String(s.day).padStart(2, "0") + '</span><span class="t">' + esc(s.topic || "") + '<br><span class="small muted">' + fmtDate(s.date) + "</span></span>" +
+      return '<details class="edit"><summary><span class="n">Day ' + String(s.day).padStart(2, "0") + '</span><span class="t">' + esc(s.topic || "") + '<br><span class="small muted">' + fmtDate(s.date) + "</span></span>" +
         ((s.date || "") > today() ? chip("Upcoming", "") : chip(pres.length + "/" + students.length + " present", pres.length ? "ok" : "warn")) + (s.recordingUrl ? chip("Recording", "") : "") + "</summary>" +
         '<div class="body"><form data-ses="' + esc(s.id) + '">' + checklistHtml(M, s) + '<p class="mono">Attendance</p>' +
         (students.length ? '<div class="att">' + students.map(function (st) {
@@ -842,7 +819,7 @@ function tabStudents(M) {
         var x = studentStats(M, st.uid);
         var certCell = x.cert ? '<a class="hot" href="' + esc(verifyUrl(x.cert.id)) + '" target="_blank" rel="noopener">' + esc(x.cert.id) + "</a>" :
           admin ? '<button class="btn sm ' + (x.eligible ? "" : "line") + '" type="button" data-issue="' + esc(st.uid) + '">Issue</button>' : x.eligible ? chip("Eligible", "ok") : chip("Not yet", "");
-        return "<tr><td><b>" + esc(st.name) + '</b> <a class="small hot" href="#/portfolio/' + esc(st.uid) + '">Portfolio</a><br><span class="small muted">' + esc(st.email || "") + (st.phone ? " · " + esc(st.phone) : "") + "</span></td>" +
+        return "<tr><td><b>" + esc(st.name) + '</b> <a class="small hot" href="portfolio/' + esc(st.uid) + '">Portfolio</a><br><span class="small muted">' + esc(st.email || "") + (st.phone ? " · " + esc(st.phone) : "") + "</span></td>" +
           "<td>" + (x.att.pct == null ? "–" : '<span class="' + (x.att.pct < 75 ? "hot" : "") + '">' + x.att.pct + "%</span> <span class=\"small muted\">(" + x.att.present + "/" + x.att.held + ")</span>") + "</td>" +
           "<td>" + x.done + "/" + (M.lessons.length || M.c.days || 0) + "</td><td>" + x.sent + "/" + M.asg.length + "</td><td>" + (x.cap ? statusChip(x.cap) : chip("Not sent", "")) + "</td><td>" + certCell + "</td>" +
           (admin ? '<td><button class="btn danger sm" type="button" data-rm="' + esc(st.uid) + '">Remove</button></td>' : "") + "</tr>" +
@@ -1005,7 +982,7 @@ async function studentRecordings(bid) {
   var b = await DB.get("batches/" + bid); if (!b) throw new Error("This batch was not found or you are not in it.");
   var r = await Promise.all([DB.get("courses/" + b.courseId), data.sessions(bid), DB.list("batches/" + bid + "/recordings").catch(function () { return []; })]);
   var list = allRecordings(r[1], r[2]), c = r[0] || { title: b.courseTitle };
-  return render('<p><a class="btn line sm" href="#/b/' + esc(bid) + '">← ' + esc(c.title) + '</a></p><div class="page-head" style="margin-top:14px"><div><h1>Class recordings</h1><p>Missed a class or want to revise? Watch it here. If Google asks for access, tell your trainer. New recordings are also emailed to you.</p></div></div>' +
+  return render('<p><a class="btn line sm" href="b/' + esc(bid) + '">← ' + esc(c.title) + '</a></p><div class="page-head" style="margin-top:14px"><div><h1>Class recordings</h1><p>Missed a class or want to revise? Watch it here. If Google asks for access, tell your trainer. New recordings are also emailed to you.</p></div></div>' +
     (list.length ? '<div class="stack">' + list.map(function (x) { return recCard(x, false); }).join("") + "</div>" : '<div class="empty">No recordings yet. Your trainer adds them after each class.</div>'));
 }
 function tabRecordings(M) {
@@ -1074,7 +1051,7 @@ async function tabSettings(M) {
       try {
         var ops = M.ses.map(function (s) { return { type: "delete", path: "batches/" + b.id + "/sessions/" + s.id }; });
         ops.push({ type: "delete", path: "batches/" + b.id });
-        await DB.batchWrite(ops); toast("Batch deleted."); location.hash = "#/batches";
+        await DB.batchWrite(ops); toast("Batch deleted."); go("batches");
       } catch (er) { fail(er); }
     };
   } };
@@ -1102,7 +1079,7 @@ async function adminBatches() {
       '<div class="field"><label class="lbl" for="nbs">Start date</label><input id="nbs" type="date" value="' + today() + '"></div>' +
       '<div class="field"><label class="lbl" for="nbti">Timing</label><input id="nbti" placeholder="Mon–Fri · 8–10 PM IST"></div>' +
       '<div class="field"><label class="lbl" for="nbm">Google Meet link</label><input id="nbm" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://meet.google.com/..."></div></div>' +
-      '<button class="btn" type="submit">Create batch</button></form>' : '<div class="card next"><div><h3>Load the course syllabus first</h3><p class="small muted">Batches need a course.</p></div><a class="btn" href="#/courses">Go to Courses</a></div>') +
+      '<button class="btn" type="submit">Create batch</button></form>' : '<div class="card next"><div><h3>Load the course syllabus first</h3><p class="small muted">Batches need a course.</p></div><a class="btn" href="courses">Go to Courses</a></div>') +
     '<h2 style="margin:24px 0 12px">All batches (' + batches.length + ")</h2>" +
     (batches.length ? '<div class="cards">' + batches.sort(function (a, b) { return (a.status === "completed") - (b.status === "completed") || String(b.startDate).localeCompare(a.startDate); }).map(function (b) { return batchCard(b, cmap[b.courseId]); }).join("") + "</div>" : '<div class="empty">No batches yet.</div>');
   render(html, function () {
@@ -1114,7 +1091,7 @@ async function adminBatches() {
       var meet = cleanUrl($("#nbm").value); if (meet && !isUrl(meet)) return toast("The Meet link doesn't look right.", true);
       try {
         var id = await DB.add("batches", { courseId: cid, courseTitle: c.title, name: $("#nbn").value.trim(), trainerId: tid, trainerName: t ? t.name : "", startDate: $("#nbs").value, timing: $("#nbti").value.trim(), meetLink: meet || "", status: "running", studentIds: [], students: [], createdAt: DB.now() });
-        toast("Batch created. Now add students."); location.hash = "#/b/" + id + "/students";
+        toast("Batch created. Now add students."); go("b/" + id + "/students");
       } catch (er) { fail(er); }
     };
   });
@@ -1156,7 +1133,7 @@ async function coursesView() {
   var html = '<div class="page-head"><div><h1>' + (admin || ME.role === "trainer" ? "Course content" : "Courses") + '</h1><p>' + (admin || ME.role === "trainer" ? "Each course has a lesson and an assignment for every day. Add your Google Drive video links here." : "Your courses, with all days from Day 1 to the last day.") + '</p></div></div>' +
     (admin && missing.length ? '<div class="card next" style="margin-bottom:14px"><div><h3>Load syllabus for ' + missing.map(function (s) { return esc(s.title.replace(" Professional", "").replace(" Workbench", "")); }).join(", ") + '</h3><p class="small muted" style="margin-top:4px">Creates the course with every day from your website syllabus. Existing courses are not touched.</p></div><button class="btn" type="button" id="seed">Load syllabus</button></div>' : "") +
     (courses.length ? '<div class="cards">' + courses.map(function (c) {
-      return '<a class="card course-card" href="#/c/' + esc(c.id) + '"><span class="code" style="align-self:flex-start">' + esc(c.code) + "</span><div><h3>" + esc(c.title) + '</h3><p class="small muted" style="margin-top:4px">' + esc(c.summary || "") + "</p></div>" +
+      return '<a class="card course-card" href="c/' + esc(c.id) + '"><span class="code" style="align-self:flex-start">' + esc(c.code) + "</span><div><h3>" + esc(c.title) + '</h3><p class="small muted" style="margin-top:4px">' + esc(c.summary || "") + "</p></div>" +
         '<div class="kv"><span>Days</span><span>' + esc(c.days) + '</span></div><div class="kv"><span>Live hours</span><span>' + esc(c.hours) + "</span></div></a>";
     }).join("") + "</div>" : '<div class="empty">' + (admin ? "No courses yet. Use Load syllabus above." : "No course has been allotted to you yet. The admin adds you to a batch.") + "</div>");
   render(html, function () {
@@ -1189,7 +1166,7 @@ function resPanel(cid, list) {
     '<form class="card" id="addRes" style="margin:14px 0"><h3>Add a resource</h3><div class="grid3" style="margin-top:12px"><div class="field"><label class="lbl">Section</label><select name="section">' + secOpts("notes") + '</select></div><div class="field"><label class="lbl">Title</label><input name="title" required maxlength="120"></div><div class="field"><label class="lbl">Link (optional)</label><input name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false"></div><div class="field"><label class="lbl">Or upload a file (PDF, ZIP, image up to 20 MB)</label><input name="file" type="file" accept=".pdf,.zip,.png,.jpg,.jpeg,.step,.stp,.txt"></div></div>' +
     '<label class="row small" style="margin-bottom:12px"><input type="checkbox" name="asg"> This is an assignment (students upload a file)</label><button class="btn sm" type="submit">Add</button></form>' +
     list.map(function (x) {
-      return '<details class="edit"><summary><span class="n">' + esc((SECTIONS.filter(function (z) { return z[0] === x.section; })[0] || ["", x.section])[1].split(" ")[0].toUpperCase().slice(0, 7)) + '</span><span class="t">' + esc(x.title) + "</span>" + (x.kind === "assignment" ? chip(x.status === "closed" ? "Closed" : "Assignment", x.status === "closed" ? "bad" : "hot") : "") + (isUrl(x.url) || x.fileId ? "" : chip("No link", "warn")) + "</summary>" +
+      return '<details class="edit"><summary><span class="n">' + esc((SECTIONS.filter(function (z) { return z[0] === x.section; })[0] || ["", x.section])[1].split(" ")[0].slice(0, 8)) + '</span><span class="t">' + esc(x.title) + "</span>" + (x.kind === "assignment" ? chip(x.status === "closed" ? "Closed" : "Assignment", x.status === "closed" ? "bad" : "hot") : "") + (isUrl(x.url) || x.fileId ? "" : chip("No link", "warn")) + "</summary>" +
         '<div class="body"><form data-res="' + esc(x.id) + '"><div class="grid2"><div class="field"><label class="lbl">Title</label><input name="title" value="' + esc(x.title) + '" required></div><div class="field"><label class="lbl">Section</label><select name="section">' + secOpts(x.section) + "</select></div>" +
         '<div class="field"><label class="lbl">Link</label><input name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" value="' + esc(x.url || "") + '"></div><div class="field"><label class="lbl">Reference / model link</label><input name="refUrl" type="text" inputmode="url" autocapitalize="off" spellcheck="false" value="' + esc(x.refUrl || "") + '"></div>' +
         '<div class="field"><label class="lbl">Type</label><select name="kind"><option value="link"' + (x.kind !== "assignment" ? " selected" : "") + '>Link only</option><option value="assignment"' + (x.kind === "assignment" ? " selected" : "") + '>Assignment (students upload)</option></select></div><div class="field"><label class="lbl">Status</label><select name="status"><option value="open"' + (x.status !== "closed" ? " selected" : "") + '>Open</option><option value="closed"' + (x.status === "closed" ? " selected" : "") + ">Closed</option></select></div></div>" +
@@ -1236,10 +1213,10 @@ async function courseOutline(cid) {
   var c = r[0]; if (!c) throw new Error("Course not found.");
   if (ME.role !== "admin" && !(await allottedCourses()).some(function (x) { return x.id === cid; })) throw new Error("This course has not been allotted to you. Ask the admin.");
   var lessons = r[1].length ? r[1] : Array.from({ length: c.days || 0 }, function (_, i) { return { day: i + 1, title: "Day " + (i + 1) }; });
-  return '<p><a class="btn line sm" href="#/courses">← Courses</a></p><div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(c.code) + " · " + esc(c.days) + " days · " + esc(c.hours) + " hrs</p><h1>" + esc(c.title) + "</h1><p>" + esc(c.summary || "") + "</p></div></div>" +
+  return '<p><a class="btn line sm" href="courses">← Courses</a></p><div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(c.code) + " · " + esc(c.days) + " days · " + esc(c.hours) + " hrs</p><h1>" + esc(c.title) + "</h1><p>" + esc(c.summary || "") + "</p></div></div>" +
     (c.learn && c.learn.length ? '<div class="card" style="margin-bottom:18px"><h3>What you will learn</h3><ul style="margin:10px 0 0 18px">' + c.learn.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
     '<h2 style="margin:22px 0 12px">Day-by-day</h2><div class="timeline">' + lessons.map(function (l) {
-      return '<div class="day"><span class="n">DAY ' + String(l.day).padStart(2, "0") + '</span><span class="t">' + esc(l.title) + "</span></div>";
+      return '<div class="day"><span class="n">Day ' + String(l.day).padStart(2, "0") + '</span><span class="t">' + esc(l.title) + "</span></div>";
     }).join("") + "</div>" +
     (c.capstone ? '<h2 style="margin:26px 0 12px">Industry capstone</h2><div class="card"><p>' + esc(c.capstone) + "</p></div>" : "");
 }
@@ -1250,12 +1227,12 @@ async function courseEditor(cid) {
   var resList = r[3].sort(byOrder);
   var amap = {}; r[2].forEach(function (a) { amap[a.day] = a; });
   var admin = ME.role === "admin";
-  var html = '<p><a class="btn line sm" href="#/courses">← Courses</a></p><div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(c.code) + " · " + esc(c.days) + " days · " + esc(c.hours) + " hrs</p><h1>" + esc(c.title) + "</h1><p>Open a day to add its video, notes, files and assignment. Students see changes at once.</p></div></div>" +
+  var html = '<p><a class="btn line sm" href="courses">← Courses</a></p><div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(c.code) + " · " + esc(c.days) + " days · " + esc(c.hours) + " hrs</p><h1>" + esc(c.title) + "</h1><p>Open a day to add its video, notes, files and assignment. Students see changes at once.</p></div></div>" +
     '<form class="card" id="capf" style="margin-bottom:18px"><label class="lbl" for="capt">Industry capstone brief</label><textarea id="capt" rows="3"' + (admin ? "" : " disabled") + ">" + esc(c.capstone || "") + "</textarea>" + (admin ? '<button class="btn sm" type="submit" style="margin-top:10px">Save capstone</button>' : '<p class="small muted" style="margin-top:6px">Only the admin can change the capstone.</p>') + "</form>" +
     (cid === "ansys" && window.NL_ANSYS_PLAN ? ansysSeedCard() : "") +
     r[1].map(function (l) {
       var a = amap[l.day] || {};
-      return '<details class="edit"><summary><span class="n">DAY ' + String(l.day).padStart(2, "0") + '</span><span class="t">' + esc(l.title) + "</span>" + (l.videoUrl ? chip("Video", "ok") : chip("No video", "warn")) + "</summary>" +
+      return '<details class="edit"><summary><span class="n">Day ' + String(l.day).padStart(2, "0") + '</span><span class="t">' + esc(l.title) + "</span>" + (l.videoUrl ? chip("Video", "ok") : chip("No video", "warn")) + "</summary>" +
         '<div class="body"><form data-day="' + l.day + '"><div class="field"><label class="lbl">Lesson title</label><input name="title" value="' + esc(l.title) + '" required></div>' +
         '<div class="grid2"><div class="field"><label class="lbl">Video link (Google Drive or YouTube)</label><input name="videoUrl" type="text" inputmode="url" autocapitalize="off" spellcheck="false" value="' + esc(l.videoUrl || "") + '" placeholder="https://drive.google.com/file/d/..."></div>' +
         '<div class="field"><label class="lbl">Practice files (Drive file or folder)</label><input name="resourceUrl" type="text" inputmode="url" autocapitalize="off" spellcheck="false" value="' + esc(l.resourceUrl || "") + '"></div></div>' +
@@ -1293,10 +1270,10 @@ async function adminPeople(tab) {
   var groups = { students: users.filter(function (u) { return u.role === "student"; }), trainers: users.filter(function (u) { return u.role === "trainer" || u.role === "admin"; }) };
   var pend = users.filter(function (u) { return u.role === "trainer" && !u.isApproved; }).length;
   var list = (groups[tab] || groups.students).sort(function (a, b) { return (a.isApproved === false ? -1 : 0) - (b.isApproved === false ? -1 : 0) || String(a.name).localeCompare(b.name); });
-  var signup = location.href.replace(/app\.html.*$/, "index.html");
+  var signup = ROOT;
   var html = '<div class="page-head"><div><h1>People</h1><p>Students and trainers create their own accounts here: <a class="hot" href="' + esc(signup) + '" target="_blank" rel="noopener">' + esc(signup) + "</a></p></div>" +
     '<button class="btn line sm" type="button" id="copyLink">Copy sign-up link</button></div>' +
-    '<nav class="tabs"><a href="#/people/students" class="' + (tab !== "trainers" ? "on" : "") + '">Students (' + groups.students.length + ')</a><a href="#/people/trainers" class="' + (tab === "trainers" ? "on" : "") + '">Trainers & admins (' + groups.trainers.length + ")" + (pend ? " · " + pend + " waiting" : "") + "</a></nav>" +
+    '<nav class="tabs"><a href="people/students" class="' + (tab !== "trainers" ? "on" : "") + '">Students (' + groups.students.length + ')</a><a href="people/trainers" class="' + (tab === "trainers" ? "on" : "") + '">Trainers & admins (' + groups.trainers.length + ")" + (pend ? " · " + pend + " waiting" : "") + "</a></nav>" +
     (list.length ? '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>WhatsApp</th><th>Role</th><th></th></tr></thead><tbody>' + list.map(function (u) {
       var act = u.role === "trainer" && !u.isApproved ? '<button class="btn sm" type="button" data-approve="' + esc(u.id) + '">Approve</button>' : "";
       if (u.id !== ME.uid && u.role !== "admin") act += ' <button class="btn danger sm" type="button" data-delu="' + esc(u.id) + '">Remove</button>';
@@ -1352,7 +1329,7 @@ async function adminCerts() {
 var AP = window.NL_ANSYS_PLAN, ANS = { bid: null };
 var A_TAG = { asg: "Assignment", quiz: "Quiz", prj: "Project" };
 function aDay(n) { return AP.days[n - 1]; }
-function aTaskHref(t, n) { return t.t === "quiz" ? "#/ansys/quiz/" + t.id : t.t === "prj" ? "#/ansys/project" : "#/ansys/" + n; }
+function aTaskHref(t, n) { return t.t === "quiz" ? "ansys/quiz/" + t.id : t.t === "prj" ? "ansys/project" : "ansys/" + n; }
 function aAsgOf(n) { var d = aDay(n), t = d && d.tasks.filter(function (x) { return x.t !== "quiz"; })[0]; return t || null; }
 function aList(a) { return a.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n"); }
 function aInstr(id) {
@@ -1383,26 +1360,26 @@ async function allottedCourses() {
 }
 function ansysBlock(bid) {
   var stu = ME.role === "student" || ME.role === "admin", trn = ME.role !== "student", L = function (h, t) { return '<a href="' + h + '">' + esc(t) + "</a>"; }, h = "";
-  if (stu) h += '<p class="dm-h">ANSYS · Student</p>' + L("#/ansys", "Day-wise plan") + L("#/ansys/quizzes", "Quizzes") + L("#/ansys/project", "Final project") + (bid ? L("#/b/" + bid + "/res", "Course resources") + L("#/b/" + bid + "/rec", "Class recordings") + L("#/b/" + bid, "My submissions") : "");
-  if (trn) h += '<p class="dm-h">ANSYS · Trainer</p>' + L("#/ansys", "Lesson plan") + L("#/ansys/keys", "Quiz answer keys") + L("#/ansys/rubric", "Marking and rubrics") + (bid ? L("#/b/" + bid + "/work", "Review submissions") + L("#/b/" + bid + "/classes", "Classes and attendance") : "") + L("#/c/ansys", "Course content");
+  if (stu) h += '<p class="dm-h">ANSYS · Student</p>' + L("ansys", "Day-wise plan") + L("ansys/quizzes", "Quizzes") + L("ansys/project", "Final project") + (bid ? L("b/" + bid + "/res", "Course resources") + L("b/" + bid + "/rec", "Class recordings") + L("b/" + bid, "My submissions") : "");
+  if (trn) h += '<p class="dm-h">ANSYS · Trainer</p>' + L("ansys", "Lesson plan") + L("ansys/keys", "Quiz answer keys") + L("ansys/rubric", "Marking and rubrics") + (bid ? L("b/" + bid + "/work", "Review submissions") + L("b/" + bid + "/classes", "Classes and attendance") : "") + L("c/ansys", "Course content");
   h += '<p class="dm-h">Days · tasks</p>' + AP.days.map(function (d) {
     return '<details class="dm-day" data-day="' + d.n + '"><summary><b>Day ' + d.n + "</b><span>" + esc(d.mod) + "</span></summary>" +
-      '<a href="#/ansys/' + d.n + '" class="dm-open">' + esc(d.title) + "</a>" +
-      d.tasks.map(function (t) { return '<a href="' + aTaskHref(t, d.n) + '"><i class="dm-t ' + t.t + '">' + (t.t === "asg" ? "ASG" : t.t === "quiz" ? "QUIZ" : "PROJ") + "</i>" + esc(t.label) + "</a>"; }).join("") + "</details>";
+      '<a href="ansys/' + d.n + '" class="dm-open">' + esc(d.title) + "</a>" +
+      d.tasks.map(function (t) { return '<a href="' + aTaskHref(t, d.n) + '"><i class="dm-t ' + t.t + '">' + (t.t === "asg" ? "Task" : t.t === "quiz" ? "Quiz" : "Project") + "</i>" + esc(t.label) + "</a>"; }).join("") + "</details>";
   }).join("");
   return h;
 }
 function genericBlock(c, bid, lessons) {
   var stu = ME.role === "student", L = function (h, t) { return '<a href="' + h + '">' + esc(t) + "</a>"; }, h = "";
   h += '<p class="dm-h">' + esc(c.code) + " · " + (stu ? "Student" : ME.role === "admin" ? "Admin" : "Trainer") + "</p>";
-  h += L("#/c/" + c.id, stu ? "Course outline" : "Course content");
+  h += L("c/" + c.id, stu ? "Course outline" : "Course content");
   if (bid) {
-    if (stu) h += L("#/b/" + bid, "My days and submissions") + L("#/b/" + bid + "/res", "Course resources") + L("#/b/" + bid + "/rec", "Class recordings");
-    else h += L("#/b/" + bid + "/classes", "Classes and checklist") + L("#/b/" + bid + "/attendance", "Attendance") + L("#/b/" + bid + "/recordings", "Recordings") + L("#/b/" + bid + "/work", "Review submissions");
+    if (stu) h += L("b/" + bid, "My days and submissions") + L("b/" + bid + "/res", "Course resources") + L("b/" + bid + "/rec", "Class recordings");
+    else h += L("b/" + bid + "/classes", "Classes and checklist") + L("b/" + bid + "/attendance", "Attendance") + L("b/" + bid + "/recordings", "Recordings") + L("b/" + bid + "/work", "Review submissions");
   }
   var days = lessons.length ? lessons : Array.from({ length: c.days || 0 }, function (_, i) { return { day: i + 1, title: "Day " + (i + 1) }; });
   h += '<p class="dm-h">Days</p><details class="dm-day"><summary><b>All ' + days.length + " days</b><span>" + esc(c.code) + "</span></summary>" +
-    days.map(function (l) { return '<a href="' + (stu && bid ? "#/b/" + bid + "/d/" + l.day : "#/c/" + c.id) + '"><i class="dm-t">D' + l.day + "</i>" + esc(l.title) + "</a>"; }).join("") + "</details>";
+    days.map(function (l) { return '<a href="' + (stu && bid ? "b/" + bid + "/d/" + l.day : "c/" + c.id) + '"><i class="dm-t">D' + l.day + "</i>" + esc(l.title) + "</a>"; }).join("") + "</details>";
   return h;
 }
 async function courseMenu() {
@@ -1414,15 +1391,15 @@ async function courseMenu() {
   var out = "";
   mine.forEach(function (c, i) {
     var ab = myBatchFor(bs, c.id), bid = ab ? ab.id : null;
-    if (c.id === "ansys" && AP) { ANS.bid = bid; out += '<a class="dm-m" href="#/ansys">' + ico("cal") + "<span>ANSYS days</span></a>" + '<div class="dm">' + ansysBlock(bid) + "</div>"; }
-    else out += '<a class="dm-m" href="#/c/' + esc(c.id) + '">' + ico("cal") + "<span>" + esc(c.code) + " days</span></a>" + '<div class="dm">' + genericBlock(c, bid, lessons[i]) + "</div>";
+    if (c.id === "ansys" && AP) { ANS.bid = bid; out += '<a class="dm-m" href="ansys">' + ico("cal") + "<span>ANSYS days</span></a>" + '<div class="dm">' + ansysBlock(bid) + "</div>"; }
+    else out += '<a class="dm-m" href="c/' + esc(c.id) + '">' + ico("cal") + "<span>" + esc(c.code) + " days</span></a>" + '<div class="dm">' + genericBlock(c, bid, lessons[i]) + "</div>";
   });
   $("#side").insertAdjacentHTML("beforeend", out);
-  markNav(location.hash || "#/");
+  markNav(here());
 }
 function markDm(h) {
   $$("#side .dm a").forEach(function (a) { a.classList.toggle("cur", a.getAttribute("href") === h); });
-  var m = h.match(/^#\/ansys\/(\d+)$/) || h.match(/^#\/b\/[^/]+\/d\/(\d+)$/);
+  var m = h.match(/^ansys\/(\d+)$/) || h.match(/^b\/[^/]+\/d\/(\d+)$/);
   if (m) { var d = $('#side .dm-day[data-day="' + m[1] + '"]'); if (d) d.open = true; }
 }
 function aBack(t, h) { return '<p><a class="btn line sm" href="' + h + '">← ' + esc(t) + "</a></p>"; }
@@ -1442,20 +1419,20 @@ async function ansysOverview() {
     '<div class="table-wrap"><table><thead><tr><th>Day</th><th>Module</th><th>Topic</th><th>Tasks</th>' + (stu && ANS.bid ? "<th>Status</th>" : "") + "</tr></thead><tbody>" +
     AP.days.map(function (d) {
       var sub = stu ? subs["d" + d.n] : null, dn = done.indexOf(d.n) >= 0;
-      return '<tr><td><a class="hot" href="#/ansys/' + d.n + '"><b>' + (dn ? "✓ " : "") + "Day " + d.n + "</b></a></td><td>" + esc(d.mod) + '</td><td><a href="#/ansys/' + d.n + '">' + esc(d.title) + "</a></td><td>" + aTaskChips(d) + "</td>" +
+      return '<tr><td><a class="hot" href="ansys/' + d.n + '"><b>' + (dn ? "✓ " : "") + "Day " + d.n + "</b></a></td><td>" + esc(d.mod) + '</td><td><a href="ansys/' + d.n + '">' + esc(d.title) + "</a></td><td>" + aTaskChips(d) + "</td>" +
         (stu && ANS.bid ? "<td>" + (sub ? statusChip(sub) : "") + "</td>" : "") + "</tr>";
     }).join("") + "</tbody></table></div>");
 }
 async function ansysDay(n) {
-  var d = aDay(n); if (!d) return render('<div class="empty">Day not found. <a href="#/ansys">Day-wise plan</a></div>');
+  var d = aDay(n); if (!d) return render('<div class="empty">Day not found. <a href="ansys">Day-wise plan</a></div>');
   var bid = ANS.bid, stu = ME.role === "student", sub = null;
   if (bid && stu) { try { (await data.submissions(bid)).forEach(function (s) { if (s.key === "d" + n) sub = s; }); } catch (e) {} }
-  var h = aBack("Day-wise plan", "#/ansys") + '<div class="page-head" style="margin-top:14px"><div><p class="mono">Day ' + String(n).padStart(2, "0") + " of 18 · " + esc(d.mod) + "</p><h1>" + esc(d.title) + "</h1><p>9:00 to 11:00 PM class · 2 hours</p></div>" +
-    (bid && stu ? '<a class="btn" href="#/b/' + esc(bid) + "/d/" + n + '">Submit / my work</a>' : bid ? '<a class="btn" href="#/b/' + esc(bid) + '/work">Review submissions</a>' : "") + "</div>" +
+  var h = aBack("Day-wise plan", "ansys") + '<div class="page-head" style="margin-top:14px"><div><p class="mono">Day ' + String(n).padStart(2, "0") + " of 18 · " + esc(d.mod) + "</p><h1>" + esc(d.title) + "</h1><p>9:00 to 11:00 PM class · 2 hours</p></div>" +
+    (bid && stu ? '<a class="btn" href="b/' + esc(bid) + "/d/" + n + '">Submit / my work</a>' : bid ? '<a class="btn" href="b/' + esc(bid) + '/work">Review submissions</a>' : "") + "</div>" +
     '<div class="stack"><div class="card"><h3>Lecture plan</h3><div style="margin-top:10px">' + d.topics.map(function (t) { return '<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><b class="mono" style="min-width:64px">' + esc(t[0]) + "</b><span>" + esc(t[1]) + "</span></div>"; }).join("") + "</div></div>" +
     '<div class="card"><h3>Tasks for this day</h3><div style="margin-top:10px">' + d.tasks.map(function (t) {
       return '<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>' + chip(A_TAG[t.t], t.t === "quiz" ? "warn" : t.t === "prj" ? "hot" : "") + " <b>" + esc(t.label) + "</b>" + (t.note ? ' <span class="small muted">· ' + esc(t.note) + "</span>" : "") + "</span>" +
-        (t.t === "quiz" ? '<a class="btn sm" href="#/ansys/quiz/' + t.id + '">' + (stu ? "Take quiz" : "Open quiz") + "</a>" : t.t === "prj" ? '<a class="btn sm" href="#/ansys/project">Project brief</a>' : '<a class="btn line sm" href="#a-' + t.ref + '" data-jump="a-' + t.ref + '">Steps below</a>') + "</div>";
+        (t.t === "quiz" ? '<a class="btn sm" href="ansys/quiz/' + t.id + '">' + (stu ? "Take quiz" : "Open quiz") + "</a>" : t.t === "prj" ? '<a class="btn sm" href="ansys/project">Project brief</a>' : '<a class="btn line sm" href="#a-' + t.ref + '" data-jump="a-' + t.ref + '">Steps below</a>') + "</div>";
     }).join("") + (sub ? '<p style="margin-top:10px">Your submission: ' + statusChip(sub) + "</p>" : "") + "</div></div>";
   d.tasks.forEach(function (t) {
     if (t.t !== "asg") return;
@@ -1466,19 +1443,19 @@ async function ansysDay(n) {
       '<h4 class="dm-sub">5 case conditions: run all</h4>' + aTbl(["Condition", "Expected result"], a.cases) +
       '<h4 class="dm-sub">5 submission rules</h4>' + aOl(a.rules) + "</div>";
   });
-  h += '<div class="row" style="justify-content:space-between">' + (n > 1 ? '<a class="btn line sm" href="#/ansys/' + (n - 1) + '">← Day ' + (n - 1) + "</a>" : "<span></span>") + (n < 18 ? '<a class="btn line sm" href="#/ansys/' + (n + 1) + '">Day ' + (n + 1) + " →</a>" : "") + "</div></div>";
+  h += '<div class="row" style="justify-content:space-between">' + (n > 1 ? '<a class="btn line sm" href="ansys/' + (n - 1) + '">← Day ' + (n - 1) + "</a>" : "<span></span>") + (n < 18 ? '<a class="btn line sm" href="ansys/' + (n + 1) + '">Day ' + (n + 1) + " →</a>" : "") + "</div></div>";
   render(h, function () { $$("[data-jump]").forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var el = document.getElementById(this.getAttribute("data-jump")); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }; }); });
 }
 function ansysQuizzes() {
   var rows = [];
-  AP.days.forEach(function (d) { d.tasks.forEach(function (t) { if (t.t === "quiz") rows.push('<tr><td><a class="hot" href="#/ansys/quiz/' + t.id + '"><b>' + esc(t.id.replace("Q", "Quiz ")) + "</b></a></td><td>" + esc(AP.quiz[t.id].title) + '</td><td><a href="#/ansys/' + d.n + '">Day ' + d.n + '</a></td><td><a class="btn sm" href="#/ansys/quiz/' + t.id + '">Open</a></td></tr>'); }); });
+  AP.days.forEach(function (d) { d.tasks.forEach(function (t) { if (t.t === "quiz") rows.push('<tr><td><a class="hot" href="ansys/quiz/' + t.id + '"><b>' + esc(t.id.replace("Q", "Quiz ")) + "</b></a></td><td>" + esc(AP.quiz[t.id].title) + '</td><td><a href="ansys/' + d.n + '">Day ' + d.n + '</a></td><td><a class="btn sm" href="ansys/quiz/' + t.id + '">Open</a></td></tr>'); }); });
   render('<div class="page-head"><div><p class="mono">8 quizzes · 5 questions each</p><h1>ANSYS quizzes</h1><p>Practice quizzes with instant marking. Scores are for your own check and are not saved.</p></div></div><div class="table-wrap"><table><thead><tr><th>Quiz</th><th>Topic</th><th>Day</th><th></th></tr></thead><tbody>' + rows.join("") + "</tbody></table></div>");
 }
 function ansysQuiz(id) {
   var Q = AP.quiz[id]; if (!Q) return ansysQuizzes();
   var day = 0; AP.days.forEach(function (d) { d.tasks.forEach(function (t) { if (t.id === id) day = d.n; }); });
   var key = ME.role !== "student", L = "ABCD";
-  render(aBack("All quizzes", "#/ansys/quizzes") + '<div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(id.replace("Q", "Quiz ")) + " · Day " + day + "</p><h1>" + esc(Q.title) + "</h1><p>" + (key ? "Trainer view: correct answers are shown." : "Pick one answer for each question, then check your score.") + "</p></div></div>" +
+  render(aBack("All quizzes", "ansys/quizzes") + '<div class="page-head" style="margin-top:14px"><div><p class="mono">' + esc(id.replace("Q", "Quiz ")) + " · Day " + day + "</p><h1>" + esc(Q.title) + "</h1><p>" + (key ? "Trainer view: correct answers are shown." : "Pick one answer for each question, then check your score.") + "</p></div></div>" +
     '<div class="stack" id="qz">' + Q.qs.map(function (q, i) {
       return '<div class="card" data-q="' + i + '"><h3>' + (i + 1) + ". " + esc(q[0]) + '</h3><div style="margin-top:10px;display:grid;gap:6px">' + q[1].map(function (c, j) { return '<label class="row small" style="gap:10px;align-items:flex-start"><input type="radio" name="q' + i + '" value="' + j + '"' + (key && j === q[2] ? " checked" : "") + "> <span>" + L[j] + ". " + esc(c) + "</span></label>"; }).join("") + "</div>" +
         '<p class="small ans" style="margin-top:10px;' + (key ? "" : "display:none") + '"><b class="hot">Answer ' + L[q[2]] + ": " + esc(q[1][q[2]]) + ".</b> " + esc(q[3]) + "</p></div>";
@@ -1488,7 +1465,7 @@ function ansysQuiz(id) {
       b.onclick = function () {
         var sc = 0; Q.qs.forEach(function (q, i) {
           var c = $('[data-q="' + i + '"]'), s = c.querySelector("input:checked"), ok = s && +s.value === q[2]; if (ok) sc++;
-          c.style.outline = "1px solid " + (ok ? "#3ecf8e" : "#ef5a6f"); c.querySelector(".ans").style.display = "block";
+          c.style.outline = "1px solid " + (ok ? "var(--ok)" : "var(--bad)"); c.querySelector(".ans").style.display = "block";
         });
         $("#qres").textContent = "Score: " + sc + " / " + Q.qs.length; b.textContent = "Check again";
       };
@@ -1506,17 +1483,17 @@ function ansysRubric() {
   render('<div class="page-head"><div><p class="mono">Trainer only</p><h1>Marking and rubrics</h1></div></div><div class="stack">' +
     '<div class="card"><h3>Every assignment (100 marks)</h3>' + aTbl(["Item", "Marks"], [["Result matches the hand calculation (within 5%, CFD 10%)", "30"], ["All 5 case conditions run and tabulated", "30"], ["Model setup quality (units, mesh, supports, loads)", "20"], ["Report: screenshots, tables, explanations", "10"], ["Submission rules followed (file names, links, on time)", "10"]]) + "</div>" +
     '<div class="card"><h3>Final project (100 marks)</h3>' + aTbl(["Part", "Marks"], AP.project.marking.map(function (m) { return [m[0], String(m[1])]; })) + "</div>" +
-    '<div class="card"><h3>Where to mark</h3><p class="small muted" style="margin-top:6px">Open the batch, then Review submissions to give a grade and feedback or send work back for redo.' + (ANS.bid ? ' <a class="hot" href="#/b/' + esc(ANS.bid) + '/work">Review submissions</a>' : "") + "</p></div></div>");
+    '<div class="card"><h3>Where to mark</h3><p class="small muted" style="margin-top:6px">Open the batch, then Review submissions to give a grade and feedback or send work back for redo.' + (ANS.bid ? ' <a class="hot" href="b/' + esc(ANS.bid) + '/work">Review submissions</a>' : "") + "</p></div></div>");
 }
 function ansysProject() {
   var P = AP.project;
-  render(aBack("Day-wise plan", "#/ansys") + '<div class="page-head" style="margin-top:14px"><div><p class="mono">Individual · Days 17 and 18</p><h1>' + esc(P.title) + "</h1><p>" + esc(P.goal) + '</p></div></div><div class="stack">' +
+  render(aBack("Day-wise plan", "ansys") + '<div class="page-head" style="margin-top:14px"><div><p class="mono">Individual · Days 17 and 18</p><h1>' + esc(P.title) + "</h1><p>" + esc(P.goal) + '</p></div></div><div class="stack">' +
     '<div class="card"><h3>Choose one track</h3>' + aTbl(["Track", "Example topics", "Main tool"], P.tracks) + "</div>" +
     '<div class="card"><h3>Complete steps</h3>' + aOl(P.steps) + "</div>" +
     '<div class="card"><h3>5 conditions: all required</h3>' + aOl(P.conditions) + "</div>" +
     '<div class="card"><h3>5 submission rules</h3>' + aOl(P.rules) + "</div>" +
     '<div class="card"><h3>Marking (100)</h3>' + aTbl(["Part", "Marks"], P.marking.map(function (m) { return [m[0], String(m[1])]; })) + "</div>" +
-    (ANS.bid && ME.role === "student" ? '<div class="row"><a class="btn" href="#/b/' + esc(ANS.bid) + '">Submit your project (capstone box)</a></div>' : "") + "</div>");
+    (ANS.bid && ME.role === "student" ? '<div class="row"><a class="btn" href="b/' + esc(ANS.bid) + '">Submit your project (capstone box)</a></div>' : "") + "</div>");
 }
 async function ansysRoute(parts) {
   var p1 = parts[1];
