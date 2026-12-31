@@ -8,7 +8,7 @@ Student, trainer and admin portal. Plain HTML, CSS and JavaScript, no build step
 - `404.html` is a copy of `app.html` so that deep links open on GitHub Pages. After changing `app.html`, make the same change there.
 - `app.js` screens and logic, `style.css` all styling (colours are at the top)
 - `firestore.rules` and `apps-script/` are unchanged copies. Nothing here deploys them.
-- `demo/` three design demos with sample data (student, trainer, admin). They do not touch Firebase. Delete the folder once a design is chosen.
+- `demo/` the proposed new design, runnable as student, trainer and admin. Course content is real, people and grades are samples, nothing touches Firebase. Delete the folder once a design is chosen.
 
 ## Move lms.nishlabcreations.online here
 
